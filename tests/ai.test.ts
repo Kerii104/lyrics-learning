@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { analyzeLines } from "../src/lib/ai/analyze";
-import { clearMemoryCache } from "../src/lib/ai/cache";
+import { buildLineCacheKey, cacheSet, clearMemoryCache, hashLyrics } from "../src/lib/ai/cache";
 import { resolveAiConfig } from "../src/lib/ai/config";
 import {
   alignFurigana,
@@ -548,15 +548,64 @@ test("analyzeLines chuyển sang model dự phòng khi model chính quá tải v
   assert.equal(first.meta.generated, 1);
   assert.ok(first.results["0"]);
 
-  // Lần sau: model chính vẫn hỏng (thử lại một lần), nhưng kết quả của model dự phòng
-  // đã có trong bộ nhớ đệm nên không gọi lại model dự phòng.
+  // Lần sau: kết quả của model dự phòng đã có trong bộ nhớ đệm nên trả về ngay,
+  // không gọi lại model nào (kể cả model chính đang hỏng).
   const second = await analyzeLines(input, GEMINI_CONFIG);
-  assert.equal(requests.length, 3, "không gọi lại model dự phòng khi đã có kết quả đệm");
-  assert.equal(requests[2].model, "gemini-4-hydrogen");
+  assert.equal(requests.length, 2, "không gọi lại AI khi đã có kết quả đệm của model dự phòng");
   assert.equal(second.meta.cached, 1);
   assert.equal(second.meta.generated, 0);
   assert.equal(second.meta.model, "gemini-3.8-flash");
+  assert.equal(second.meta.fallbackFrom, "gemini-4-hydrogen");
   assert.deepEqual(second.results["0"], first.results["0"]);
+});
+
+test("analyzeLines ưu tiên bản đệm của model chính, sau đó mới tới model dự phòng", async () => {
+  const input = { song: { title: "", artist: "" }, lines: LYRICS, targets: [0], language: "vi" as const };
+  const keyFor = (model: string) =>
+    buildLineCacheKey({
+      language: "vi",
+      provider: "gemini",
+      model,
+      title: "",
+      artist: "",
+      lyricsHash: hashLyrics(LYRICS),
+      line: LYRICS[0],
+    });
+
+  // Lần đầu: model chính quá tải nên model dự phòng sinh kết quả (đệm theo model đó).
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (body.model === "gemini-4-hydrogen") {
+      return jsonResponse({ error: { message: "high demand" } }, 503);
+    }
+    return jsonResponse(geminiReply());
+  }) as typeof fetch;
+  const first = await analyzeLines(input, GEMINI_CONFIG);
+  assert.equal(first.meta.model, "gemini-3.8-flash");
+
+  // Có thêm bản đệm của model chính: phải dùng bản này và không gọi AI.
+  await cacheSet(keyFor("gemini-4-hydrogen"), { ...first.results["0"], natural: "bản của model chính" });
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return jsonResponse(geminiReply());
+  }) as typeof fetch;
+
+  const second = await analyzeLines(input, GEMINI_CONFIG);
+  assert.equal(calls, 0, "không gọi AI khi cả hai model đã có bản đệm");
+  assert.equal(second.results["0"].natural, "bản của model chính");
+  assert.equal(second.meta.model, "gemini-4-hydrogen");
+  assert.equal(second.meta.fallbackFrom, undefined);
+  assert.equal(second.meta.cached, 1);
+
+  // Chỉ còn bản đệm của model dự phòng: vẫn dùng lại được, không gọi lại model chính.
+  process.env.AI_CACHE_DIR = mkdtempSync(path.join(tmpdir(), "uta-cache-"));
+  clearMemoryCache();
+  await cacheSet(keyFor("gemini-3.8-flash"), first.results["0"]);
+  const third = await analyzeLines(input, GEMINI_CONFIG);
+  assert.equal(calls, 0, "không gọi lại model chính khi model dự phòng đã có bản đệm");
+  assert.equal(third.meta.model, "gemini-3.8-flash");
+  assert.equal(third.meta.cached, 1);
 });
 
 test("analyzeLines không dùng model dự phòng khi key sai và dừng khi hết model", async () => {
@@ -674,8 +723,15 @@ test("adapter Gemini hạ dần payload khi bị từ chối và fallback sang g
   const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const gemini = { provider: "gemini", apiKey: "g", model: "gemini-4-hydrogen" } as const;
   const input = { song: { title: "", artist: "" }, lines: LYRICS, targets: [0], language: "vi" as const };
+  // Mỗi phần dùng một thư mục đệm mới để không phụ thuộc vào việc bản đệm của phần trước
+  // đã được ghi xong file hay chưa.
+  const freshCache = () => {
+    process.env.AI_CACHE_DIR = mkdtempSync(path.join(tmpdir(), "uta-cache-"));
+    clearMemoryCache();
+  };
 
   // 1) Bị từ chối generation_config → bỏ generation_config (vẫn giữ structured output).
+  freshCache();
   globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     requests.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     if (requests.length === 1) return jsonResponse({ error: { message: "Unknown name generation_config" } }, 400);
@@ -694,7 +750,7 @@ test("adapter Gemini hạ dần payload khi bị từ chối và fallback sang g
 
   // 2) Bị từ chối cả response_format → chỉ còn payload tối thiểu.
   requests.length = 0;
-  clearMemoryCache();
+  freshCache();
   globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     requests.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     if (requests.length <= 2) return jsonResponse({ error: { message: "response_format is not supported" } }, 400);
@@ -716,7 +772,7 @@ test("adapter Gemini hạ dần payload khi bị từ chối và fallback sang g
 
   // 3) Không có endpoint /interactions → dùng generateContent.
   requests.length = 0;
-  clearMemoryCache();
+  freshCache();
   globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     requests.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     if (String(url).endsWith("/interactions")) return jsonResponse({ error: { message: "Not found" } }, 404);

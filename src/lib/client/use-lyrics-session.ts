@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { AnalysisEntry } from "@/components/AnalysisPanel";
 import { analyzeLyrics, ApiError, fetchSong } from "@/lib/client/api";
 import { toggleSelection } from "@/lib/client/selection";
 import type { AiSettings } from "@/lib/client/settings";
 import { getLyricLines } from "@/lib/lyrics/parse";
-import type { AnalyzeMeta, Language, LineAnalysis, Song } from "@/lib/types";
+import type { AnalysisEntry, AnalyzeMeta, Language, LineAnalysis, Song } from "@/lib/types";
 
 /** Số câu mỗi lần gọi AI và số yêu cầu chạy song song. */
 const BATCH_SIZE = 4;
@@ -15,7 +14,20 @@ const CONCURRENCY = 2;
 
 const resultKey = (language: Language, index: number) => `${language}:${index}`;
 
-export function useLyricsSession(language: Language, settings: AiSettings, onSwitchToAnalysis?: () => void) {
+export interface LyricsSessionOptions {
+  /** Gọi khi người dùng bấm phân tích (để màn hình nhỏ chuyển sang tab phân tích). */
+  onSwitchToAnalysis?: () => void;
+  /** Gọi khi một bài hát vừa được nạp thành công (để màn hình nhỏ quay về tab lời bài hát). */
+  onSongApplied?: () => void;
+}
+
+/**
+ * Toàn bộ trạng thái và logic của một phiên học: bài hát đang mở, các dòng được chọn,
+ * kết quả phân tích theo từng ngôn ngữ, lỗi và trạng thái tải. Giao diện (App) chỉ việc
+ * hiển thị những gì hook trả về và gọi các hàm hành động.
+ */
+export function useLyricsSession(language: Language, settings: AiSettings, options: LyricsSessionOptions = {}) {
+  const { onSwitchToAnalysis, onSongApplied } = options;
   const [song, setSong] = useState<Song | null>(null);
   const [loadingSong, setLoadingSong] = useState(false);
   const [songError, setSongError] = useState<{ code: string; message: string } | null>(null);
@@ -38,17 +50,21 @@ export function useLyricsSession(language: Language, settings: AiSettings, onSwi
     };
   }, []);
 
-  const applySong = useCallback((next: Song) => {
-    runId.current += 1;
-    lastClicked.current = null;
-    setSong(next);
-    setSelected([]);
-    setResults({});
-    setLoading({});
-    setErrors({});
-    setMeta(null);
-    setGlobalError(null);
-  }, []);
+  const applySong = useCallback(
+    (next: Song) => {
+      runId.current += 1;
+      lastClicked.current = null;
+      setSong(next);
+      setSelected([]);
+      setResults({});
+      setLoading({});
+      setErrors({});
+      setMeta(null);
+      setGlobalError(null);
+      onSongApplied?.();
+    },
+    [onSongApplied],
+  );
 
   const loadSong = useCallback(
     async (id: string, title?: string) => {

@@ -7,15 +7,7 @@ import { AnalysisCard } from "@/components/AnalysisCard";
 import { ErrorNotice, Skeleton, Spinner } from "@/components/ui";
 import { analysisToMarkdown, copyText } from "@/lib/format";
 import { format, translateError, type Dict } from "@/lib/i18n";
-import type { AnalyzeMeta, Language, LineAnalysis } from "@/lib/types";
-
-export interface AnalysisEntry {
-  index: number;
-  text: string;
-  analysis?: LineAnalysis;
-  loading: boolean;
-  errorCode?: string;
-}
+import type { AnalysisEntry, AnalyzeMeta, Language, LineAnalysis } from "@/lib/types";
 
 interface Props {
   dict: Dict;

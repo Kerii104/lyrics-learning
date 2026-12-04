@@ -97,7 +97,12 @@
       color-mix(in oklab, var(--accent) 10%, transparent),
       transparent
     );
-    background-attachment: fixed;
+    /*
+     * Quầng sáng chỉ nằm ở đầu trang và cao đúng một khung nhìn. Không dùng
+     * `background-attachment: fixed` vì trên điện thoại nó buộc vẽ lại nền mỗi lần cuộn.
+     */
+    background-repeat: no-repeat;
+    background-size: 100% 100vh;
     color: var(--fg);
     font-family: var(--font-sans);
   }
@@ -153,4 +158,11 @@ rt {
 
 .animate-card-in {
   animation: fadeSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tôn trọng cài đặt "giảm chuyển động" của người dùng. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-in {
+    animation: none;
+  }
 }

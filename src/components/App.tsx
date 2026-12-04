@@ -17,7 +17,7 @@ import {
 import { useLocalStorage } from "@/lib/client/use-local-storage";
 import { useLyricsSession } from "@/lib/client/use-lyrics-session";
 import { format, getDictionary } from "@/lib/i18n";
-import type { AiStatus, Language, ProviderId, Song } from "@/lib/types";
+import type { AiStatus, Language, ProviderId } from "@/lib/types";
 
 const LANG_KEY = "uk-lang";
 const THEME_KEY = "uk-theme";
@@ -46,7 +46,11 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<"lyrics" | "analysis">("lyrics");
 
   const switchToAnalysis = useCallback(() => setMobileTab("analysis"), []);
-  const session = useLyricsSession(language, settings, switchToAnalysis);
+  const switchToLyrics = useCallback(() => setMobileTab("lyrics"), []);
+  const session = useLyricsSession(language, settings, {
+    onSwitchToAnalysis: switchToAnalysis,
+    onSongApplied: switchToLyrics,
+  });
 
   const dict = getDictionary(language);
 
@@ -67,22 +71,6 @@ export function App() {
       active = false;
     };
   }, []);
-
-  const handleApplySong = useCallback(
-    (next: Song) => {
-      session.applySong(next);
-      setMobileTab("lyrics");
-    },
-    [session],
-  );
-
-  const handleLoadSong = useCallback(
-    async (id: string, title?: string) => {
-      await session.loadSong(id, title);
-      setMobileTab("lyrics");
-    },
-    [session],
-  );
 
   const handleLanguage = (next: Language) => {
     if (next === language) return;
@@ -178,8 +166,8 @@ export function App() {
                 language={language}
                 loadingSong={session.loadingSong}
                 songError={session.songError}
-                onPickSong={(id, title) => void handleLoadSong(id, title)}
-                onUseManual={handleApplySong}
+                onPickSong={(id, title) => void session.loadSong(id, title)}
+                onUseManual={session.applySong}
               />
             </div>
             {session.song ? (

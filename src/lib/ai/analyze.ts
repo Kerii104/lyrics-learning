@@ -84,7 +84,9 @@ function dominantModel(servedBy: Map<number, string>, models: string[]): string 
  *
  * Nếu model chính gặp sự cố tạm thời (quá tải, hết lượt, không còn khả dụng), ứng dụng
  * lần lượt thử các model dự phòng của cùng nhà cung cấp; kết quả được đệm theo đúng model
- * đã sinh ra nó.
+ * đã sinh ra nó. Khi tra cứu, bản đệm của bất kỳ model nào trong chuỗi cũng được dùng lại,
+ * nên một dòng đã được một model dự phòng phân tích sẽ không bị gọi lại chỉ vì model chính
+ * được thử trước.
  */
 export async function analyzeLines(
   input: AnalyzeRequest,
@@ -110,13 +112,16 @@ export async function analyzeLines(
   let pending: number[] = [];
 
   for (const index of targets) {
-    const cached = await cacheGet(keyFor(index, cfg.model));
-    if (cached) {
+    // Bản đệm của bất kỳ model nào trong chuỗi cũng dùng được: nếu model chính đang quá tải
+    // và một model dự phòng đã phân tích dòng này rồi thì trả về ngay, không gọi lại AI lần nào.
+    for (const model of models) {
+      const cached = await cacheGet(keyFor(index, model));
+      if (!cached) continue;
       results[String(index)] = cached;
-      servedBy.set(index, cfg.model);
-    } else {
-      pending.push(index);
+      servedBy.set(index, model);
+      break;
     }
+    if (!servedBy.has(index)) pending.push(index);
   }
 
   let usage: AnalyzeResponse["meta"]["usage"];
@@ -130,19 +135,7 @@ export async function analyzeLines(
     const isLast = m === models.length - 1;
 
     if (m > 0) {
-      // Kết quả cũ của model dự phòng vẫn dùng được, không cần gọi lại.
-      const still: number[] = [];
-      for (const index of pending) {
-        const cached = await cacheGet(keyFor(index, model));
-        if (cached) {
-          results[String(index)] = cached;
-          servedBy.set(index, model);
-        } else {
-          still.push(index);
-        }
-      }
-      pending = still;
-      if (pending.length === 0) break;
+      // Bản đệm của mọi model đã được tra ở trên; ở đây chỉ còn kiểm tra thời gian còn lại.
       if (started + CALL_BUDGET_MS - Date.now() < MIN_FALLBACK_MS) break;
     }
 

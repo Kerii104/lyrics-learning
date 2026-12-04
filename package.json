@@ -9,7 +9,7 @@
     "start": "node scripts/start-standalone.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/lyrics.test.ts tests/lyrics-sources.test.ts tests/ai.test.ts tests/selection.test.ts"
+    "test": "node --import tsx --test tests/lyrics.test.ts tests/lyrics-sources.test.ts tests/ai.test.ts tests/selection.test.ts tests/use-lyrics-session.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.87.0",
@@ -20,14 +20,16 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/jsdom": "27.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "jsdom": "27.0.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
-    "tsx": "^4"
+    "tsx": "^4",
+    "typescript": "^5"
   },
   "engines": {
     "node": ">=20.9.0"

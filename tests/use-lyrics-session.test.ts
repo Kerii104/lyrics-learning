@@ -1,0 +1,597 @@
+import "./helpers/dom"; // phải đứng đầu file: react-dom cần window/document ngay khi nạp
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+
+import { DEFAULT_AI_SETTINGS } from "../src/lib/client/settings";
+import {
+  useLyricsSession,
+  type LyricsSessionOptions,
+} from "../src/lib/client/use-lyrics-session";
+import type { AnalyzeRequest, Language, LineAnalysis, Song } from "../src/lib/types";
+
+/* ---------- Dữ liệu mẫu ---------- */
+
+const LINES = ["一行目", "二行目", "三行目", "四行目", "五行目"];
+
+const SONG: Song = {
+  id: "lrclib:1",
+  title: "Bài thử",
+  artist: "Ca sĩ",
+  source: "lrclib",
+  items: LINES.map((text) => ({ type: "line" as const, text })),
+};
+
+function analysisFor(line: string, language: Language): LineAnalysis {
+  return {
+    original: line,
+    furigana: [{ base: line, reading: "" }],
+    kana: "",
+    romaji: "",
+    literal: `sát nghĩa: ${line}`,
+    natural: `${language}: ${line}`,
+    contextNote: "",
+    level: "N5",
+    grammar: [],
+    vocab: [],
+    notes: [],
+  };
+}
+
+/* ---------- fetch giả ---------- */
+
+type SongHandler = (id: string, init?: RequestInit) => Response | Promise<Response>;
+type AnalyzeHandler = (payload: AnalyzeRequest) => Response | Promise<Response>;
+
+const realFetch = globalThis.fetch;
+let songRequests: string[] = [];
+let analyzeCalls: AnalyzeRequest[] = [];
+let songHandler: SongHandler | null = null;
+let analyzeHandler: AnalyzeHandler = analyzeReply;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function analyzeReply(payload: AnalyzeRequest): Response {
+  const results: Record<string, LineAnalysis> = {};
+  for (const index of payload.targets) {
+    results[String(index)] = analysisFor(payload.lines[index], payload.language);
+  }
+  return jsonResponse({
+    results,
+    meta: {
+      provider: "gemini",
+      model: "test-model",
+      cached: 0,
+      generated: payload.targets.length,
+      durationMs: 1,
+    },
+  });
+}
+
+const fetchStub = (async (input: unknown, init?: RequestInit) => {
+  const url = String(input);
+  if (url.startsWith("/api/lyrics/")) {
+    const id = decodeURIComponent(url.slice("/api/lyrics/".length).split("?")[0]);
+    songRequests.push(id);
+    return songHandler ? songHandler(id, init) : jsonResponse({ song: { ...SONG, id } });
+  }
+  if (url === "/api/analyze") {
+    const payload = JSON.parse(String(init?.body)) as AnalyzeRequest;
+    analyzeCalls.push(payload);
+    return analyzeHandler(payload);
+  }
+  throw new Error(`fetch không mong đợi: ${url}`);
+}) as unknown as typeof fetch;
+
+/* ---------- Môi trường render hook ---------- */
+
+type Session = ReturnType<typeof useLyricsSession>;
+
+interface Harness {
+  readonly current: Session;
+  rerender(language: Language): Promise<void>;
+  unmount(): Promise<void>;
+}
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Chờ chuỗi promise của fetch giả chạy xong và React cập nhật xong. */
+async function settle(ticks = 4): Promise<void> {
+  for (let i = 0; i < ticks; i += 1) await flush();
+}
+
+async function renderSession(
+  language: Language = "vi",
+  options: LyricsSessionOptions = {},
+): Promise<Harness> {
+  const result: { current: Session | null } = { current: null };
+
+  function Probe({ lang }: { lang: Language }) {
+    result.current = useLyricsSession(lang, DEFAULT_AI_SETTINGS, options);
+    return null;
+  }
+
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(createElement(Probe, { lang: language }));
+  });
+
+  return {
+    get current() {
+      assert.ok(result.current, "hook chưa được render");
+      return result.current;
+    },
+    async rerender(next: Language) {
+      await act(async () => {
+        root.render(createElement(Probe, { lang: next }));
+      });
+    },
+    async unmount() {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    },
+  };
+}
+
+/**
+ * Bản chụp giá trị mới nhất của hook. Các lệnh `assert.equal` thu hẹp kiểu của biểu thức
+ * được so sánh, nên đọc lại qua bản chụp giúp TypeScript không giữ kiểu của lần assert trước.
+ */
+function snapshot(session: Harness): Session {
+  return { ...session.current };
+}
+
+/** Render hook với một bài hát đã nạp sẵn. */
+async function renderWithSong(options: LyricsSessionOptions = {}): Promise<Harness> {
+  const session = await renderSession("vi", options);
+  await act(async () => {
+    session.current.applySong(SONG);
+  });
+  return session;
+}
+
+beforeEach(() => {
+  globalThis.fetch = fetchStub;
+  songRequests = [];
+  analyzeCalls = [];
+  songHandler = null;
+  analyzeHandler = analyzeReply;
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  document.body.replaceChildren();
+});
+
+/* ---------- Chọn dòng ---------- */
+
+test("toggleLine: click thường chọn một dòng, Shift+click chọn khoảng từ điểm neo", async () => {
+  const session = await renderWithSong();
+  assert.deepEqual(session.current.lines, LINES);
+
+  await act(async () => {
+    session.current.toggleLine(0, false);
+  });
+  assert.deepEqual(session.current.selected, [0]);
+
+  await act(async () => {
+    session.current.toggleLine(3, true);
+  });
+  assert.deepEqual(
+    session.current.selected,
+    [0, 1, 2, 3],
+    "điểm neo phải được đọc trước khi cập nhật state, nếu không khoảng chọn sẽ bị thu về 1 dòng",
+  );
+
+  // Bấm thường vào dòng 1: tắt dòng đó, và dòng 1 trở thành điểm neo mới.
+  await act(async () => {
+    session.current.toggleLine(1, false);
+  });
+  assert.deepEqual(session.current.selected, [0, 2, 3]);
+
+  await act(async () => {
+    session.current.toggleLine(4, true);
+  });
+  assert.deepEqual(session.current.selected, [0, 1, 2, 3, 4]);
+
+  await session.unmount();
+});
+
+test("applySong xóa lựa chọn và kết quả cũ, gọi onSongApplied", async () => {
+  let applied = 0;
+  const session = await renderWithSong({ onSongApplied: () => (applied += 1) });
+  assert.equal(applied, 1);
+
+  await act(async () => {
+    session.current.toggleLine(1, false);
+    session.current.analyzeOne(2);
+    await settle();
+  });
+  assert.equal(session.current.entries.length, 2);
+  assert.equal(session.current.entries[1].analysis?.natural, "vi: 三行目");
+  assert.ok(session.current.meta);
+
+  await act(async () => {
+    session.current.applySong({ ...SONG, title: "Bài khác" });
+  });
+  assert.equal(applied, 2);
+  assert.equal(session.current.song?.title, "Bài khác");
+  assert.deepEqual(session.current.selected, []);
+  assert.deepEqual(session.current.entries, []);
+  assert.equal(session.current.meta, null);
+  assert.equal(session.current.globalError, null);
+  assert.equal(session.current.pendingCount, 0);
+
+  await session.unmount();
+});
+
+/* ---------- Tải bài hát ---------- */
+
+test("loadSong nạp bài hát và bỏ qua lần tải bị hủy", async () => {
+  let applied = 0;
+  const session = await renderSession("vi", { onSongApplied: () => (applied += 1) });
+
+  // Lần tải đầu bị treo cho tới khi bị hủy.
+  songHandler = (_id, init) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () =>
+        reject(new DOMException("Aborted", "AbortError")),
+      );
+    });
+  let first!: Promise<void>;
+  await act(async () => {
+    first = session.current.loadSong("lrclib:1");
+  });
+  assert.equal(session.current.loadingSong, true);
+
+  // Lần tải thứ hai trả về ngay và hủy lần đầu.
+  songHandler = null;
+  await act(async () => {
+    await session.current.loadSong("lrclib:2");
+  });
+  await first;
+
+  assert.deepEqual(songRequests, ["lrclib:1", "lrclib:2"]);
+  assert.equal(session.current.song?.id, "lrclib:2");
+  assert.equal(applied, 1, "chỉ bài được nạp thành công mới gọi onSongApplied");
+  assert.equal(session.current.loadingSong, false);
+  assert.equal(session.current.songError, null);
+
+  await session.unmount();
+});
+
+test("loadSong báo lỗi có mã khi máy chủ từ chối", async () => {
+  let applied = 0;
+  const session = await renderSession("vi", { onSongApplied: () => (applied += 1) });
+  songHandler = () =>
+    jsonResponse({ error: { code: "LYRICS_NOT_FOUND", message: "Không tìm thấy" } }, 404);
+
+  await act(async () => {
+    await session.current.loadSong("lrclib:9");
+  });
+
+  assert.deepEqual(session.current.songError, {
+    code: "LYRICS_NOT_FOUND",
+    message: "Không tìm thấy",
+  });
+  assert.equal(session.current.song, null);
+  assert.equal(session.current.loadingSong, false);
+  assert.equal(applied, 0);
+
+  await session.unmount();
+});
+
+test("hủy yêu cầu tải bài khi component bị gỡ", async () => {
+  const session = await renderSession();
+  let aborted = false;
+  songHandler = (_id, init) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+    });
+
+  let pending!: Promise<void>;
+  await act(async () => {
+    pending = session.current.loadSong("lrclib:1");
+  });
+  await session.unmount();
+  await pending;
+
+  assert.equal(aborted, true);
+});
+
+/* ---------- Phân tích ---------- */
+
+test("analyzeSelected chỉ gửi những dòng chưa có kết quả và cập nhật bảng phân tích", async () => {
+  let switched = 0;
+  const session = await renderWithSong({ onSwitchToAnalysis: () => (switched += 1) });
+
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+  assert.equal(session.current.pendingCount, 2);
+  assert.equal(session.current.analyzed.size, 0);
+
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(switched, 1);
+  assert.equal(analyzeCalls.length, 1);
+  assert.deepEqual(analyzeCalls[0].targets, [0, 1]);
+  assert.equal(analyzeCalls[0].language, "vi");
+  assert.deepEqual(analyzeCalls[0].lines, LINES);
+  assert.equal(session.current.pendingCount, 0);
+  assert.equal(session.current.analyzed.has(0), true);
+  assert.deepEqual(
+    session.current.entries.map((entry) => entry.analysis?.natural),
+    ["vi: 一行目", "vi: 二行目"],
+  );
+  assert.equal(session.current.meta?.generated, 2);
+
+  // Chọn thêm dòng 2: chỉ dòng mới được gửi đi.
+  await act(async () => {
+    session.current.toggleLine(2, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 2);
+  assert.deepEqual(analyzeCalls[1].targets, [2]);
+  assert.equal(session.current.entries.length, 3);
+  assert.equal(switched, 2);
+
+  // Không còn dòng nào chờ: bấm phân tích không gọi AI và không chuyển tab.
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 2);
+  assert.equal(switched, 2);
+
+  await session.unmount();
+});
+
+test("analyzeOne thêm dòng vào lựa chọn, không gọi trùng cho dòng đã có hoặc đang tải", async () => {
+  let switched = 0;
+  const session = await renderWithSong({ onSwitchToAnalysis: () => (switched += 1) });
+
+  await act(async () => {
+    session.current.analyzeOne(3);
+    await settle();
+  });
+  assert.deepEqual(session.current.selected, [3]);
+  assert.equal(analyzeCalls.length, 1);
+  assert.deepEqual(analyzeCalls[0].targets, [3]);
+  assert.equal(switched, 1);
+
+  // Dòng đã có kết quả: chỉ chuyển tab, không gọi lại AI.
+  await act(async () => {
+    session.current.analyzeOne(3);
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 1);
+  assert.equal(switched, 2);
+
+  // Dòng đang tải: không gọi trùng.
+  let release!: () => void;
+  analyzeHandler = (payload) =>
+    new Promise<Response>((resolve) => {
+      release = () => resolve(analyzeReply(payload));
+    });
+  await act(async () => {
+    session.current.analyzeOne(1);
+  });
+  await act(async () => {
+    session.current.analyzeOne(1);
+  });
+  assert.equal(analyzeCalls.length, 2, "dòng đang tải không bị gọi trùng");
+  assert.equal(session.current.anyLoading, true);
+  assert.equal(session.current.entries.find((entry) => entry.index === 1)?.loading, true);
+
+  await act(async () => {
+    release();
+    await settle();
+  });
+  assert.equal(session.current.anyLoading, false);
+  assert.equal(session.current.entries.find((entry) => entry.index === 1)?.analysis?.natural, "vi: 二行目");
+
+  await session.unmount();
+});
+
+test("phân tích nhiều dòng được chia lô 4 câu, tối đa 2 lô chạy song song", async () => {
+  const session = await renderSession();
+  const song: Song = {
+    ...SONG,
+    items: Array.from({ length: 9 }, (_, index) => ({ type: "line" as const, text: `dòng ${index}` })),
+  };
+  await act(async () => {
+    session.current.applySong(song);
+  });
+  await act(async () => {
+    session.current.setSelected(session.current.lines.map((_, index) => index));
+  });
+
+  let inFlight = 0;
+  let maxInFlight = 0;
+  analyzeHandler = async (payload) => {
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await flush();
+    inFlight -= 1;
+    return analyzeReply(payload);
+  };
+
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle(6);
+  });
+
+  assert.deepEqual(
+    analyzeCalls.map((call) => call.targets),
+    [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7],
+      [8],
+    ],
+  );
+  assert.equal(maxInFlight, 2);
+  assert.equal(session.current.entries.every((entry) => entry.analysis !== undefined), true);
+  assert.equal(session.current.anyLoading, false);
+
+  await session.unmount();
+});
+
+test("prefetchLanguage tải bản ngôn ngữ mới cho những dòng đang xem", async () => {
+  const session = await renderWithSong();
+
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(2, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 1);
+
+  // Chọn thêm dòng 4 (chưa phân tích) rồi đổi ngôn ngữ: chỉ tải bản tiếng Anh
+  // của hai dòng đang có kết quả.
+  await act(async () => {
+    session.current.toggleLine(4, false);
+  });
+  await act(async () => {
+    session.current.prefetchLanguage("en");
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 2);
+  assert.equal(analyzeCalls[1].language, "en");
+  assert.deepEqual(analyzeCalls[1].targets, [0, 2]);
+
+  await session.rerender("en");
+  assert.deepEqual(
+    session.current.entries.map((entry) => entry.analysis?.natural),
+    ["en: 一行目", "en: 三行目", undefined],
+  );
+  assert.equal(session.current.pendingCount, 1, "dòng 4 chưa có bản tiếng Anh thì vẫn chờ phân tích");
+
+  // Đổi lại VI: có sẵn kết quả, không gọi lại AI.
+  await session.rerender("vi");
+  await act(async () => {
+    session.current.prefetchLanguage("vi");
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 2);
+  assert.equal(session.current.entries[0].analysis?.natural, "vi: 一行目");
+
+  await session.unmount();
+});
+
+/* ---------- Lỗi ---------- */
+
+test("lỗi cấu hình AI hiện một lần ở đầu bảng, lỗi khác chỉ hiện trên từng dòng", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+
+  analyzeHandler = () =>
+    jsonResponse(
+      {
+        error: {
+          code: "AI_NOT_CONFIGURED",
+          message: "Chưa cấu hình key",
+          detail: "GEMINI_API_KEY",
+        },
+      },
+      503,
+    );
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.deepEqual(session.current.globalError, {
+    code: "AI_NOT_CONFIGURED",
+    message: "Chưa cấu hình key",
+    detail: "GEMINI_API_KEY",
+  });
+  assert.deepEqual(
+    session.current.entries.map((entry) => entry.errorCode),
+    ["AI_NOT_CONFIGURED", "AI_NOT_CONFIGURED"],
+  );
+  assert.equal(session.current.anyLoading, false);
+  assert.equal(session.current.pendingCount, 2, "dòng lỗi vẫn chờ để bấm thử lại");
+
+  // Lỗi tạm thời của nhà cung cấp: không hiện ở đầu bảng.
+  analyzeHandler = () =>
+    jsonResponse({ error: { code: "AI_OVERLOADED", message: "Quá tải" } }, 503);
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(session.current.globalError, null);
+  assert.deepEqual(
+    session.current.entries.map((entry) => entry.errorCode),
+    ["AI_OVERLOADED", "AI_OVERLOADED"],
+  );
+
+  // Lưu cài đặt mới thì xóa thông báo lỗi cấu hình.
+  analyzeHandler = () =>
+    jsonResponse({ error: { code: "AI_AUTH", message: "Key sai" } }, 401);
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(snapshot(session).globalError?.code, "AI_AUTH");
+  await act(async () => {
+    session.current.setGlobalError(null);
+  });
+  assert.equal(session.current.globalError, null);
+
+  await session.unmount();
+});
+
+test("kết quả trả về một phần: dòng có kết quả vẫn hiện, dòng thiếu báo lỗi", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+
+  analyzeHandler = (payload) =>
+    jsonResponse({
+      results: { "0": analysisFor(payload.lines[0], payload.language) },
+      meta: { provider: "gemini", model: "test-model", cached: 0, generated: 1, durationMs: 1 },
+      error: { code: "AI_INCOMPLETE", message: "Thiếu 1 câu" },
+    });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+
+  assert.equal(session.current.entries[0].analysis?.natural, "vi: 一行目");
+  assert.equal(session.current.entries[0].errorCode, undefined);
+  assert.equal(session.current.entries[1].analysis, undefined);
+  assert.equal(session.current.entries[1].errorCode, "AI_INCOMPLETE");
+  assert.equal(session.current.globalError, null);
+  assert.equal(session.current.pendingCount, 1);
+
+  await session.unmount();
+});

@@ -190,3 +190,12 @@ export interface AnalyzeResponse {
 export interface ApiErrorBody {
   error: { code: string; message: string; detail?: string };
 }
+
+/** Một dòng đang được chọn, kèm trạng thái phân tích của nó (dữ liệu cho bảng phân tích). */
+export interface AnalysisEntry {
+  index: number;
+  text: string;
+  analysis?: LineAnalysis;
+  loading: boolean;
+  errorCode?: string;
+}

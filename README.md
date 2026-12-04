@@ -148,14 +148,14 @@ Nếu một bài không có trong hai nguồn trên, hãy dùng **Dán thủ cô
 - Mô hình AI bắt buộc trả về **JSON theo schema cố định** (structured output của từng nhà cung cấp), sau đó được kiểm tra lại bằng Zod.
 - **Kiểm tra bám sát câu gốc**: mọi mẫu ngữ pháp và từ vựng mà AI đưa ra đều phải xuất hiện thật trong câu đang phân tích; mục nào không khớp sẽ bị loại bỏ. Furigana cũng được căn lại theo đúng vị trí trong câu.
 - Những mẫu **ngoài chuẩn JLPT** được gắn nhãn riêng (*Ngoài JLPT*) kèm lời giải thích, thay vì bị ép vào N5–N1.
-- Kết quả được **lưu đệm** theo câu + ngôn ngữ + model, nên chọn lại câu cũ không tốn token và không đổi nội dung.
+- Kết quả được **lưu đệm** theo câu + ngôn ngữ + model, nên chọn lại câu cũ không tốn token và không đổi nội dung. Bản đệm của model dự phòng cũng được dùng lại, nên khi model chính đang quá tải thì câu đã phân tích vẫn trả về ngay.
 
 > Lưu ý: AI vẫn có thể sai. Với từ vựng, hãy bấm liên kết **Jisho** trên từng từ để đối chiếu; với ngữ pháp, hãy đối chiếu giáo trình khi cần chắc chắn tuyệt đối.
 
 ## 6. Kiểm thử và chất lượng mã
 
 ```bash
-npm test           # kiểm thử đơn vị (parse lời, làm sạch tên bài, gộp & xếp hạng nguồn lời, chọn dòng, chuẩn hóa AI, adapter nhà cung cấp)
+npm test           # kiểm thử đơn vị (parse lời, làm sạch tên bài, gộp & xếp hạng nguồn lời, chọn dòng, chuẩn hóa AI, adapter nhà cung cấp, hook phiên học)
 npm run typecheck  # TypeScript
 npm run lint       # ESLint
 npm run build      # bản build production
@@ -179,10 +179,10 @@ src/
   lib/
     ai/                  prompt, schema, adapter từng nhà cung cấp, chuẩn hóa & chống bịa, bộ nhớ đệm
     lyrics/              gộp nhiều nguồn (LRCLIB, VocaDB), xếp hạng & loại trùng, làm sạch tên bài, tách lời (bỏ timestamp LRC, nhãn đoạn, dòng ghi công)
-    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng
+    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng, hook phiên học (use-lyrics-session)
     server/              tiện ích HTTP, giới hạn tần suất
     i18n.ts              từ điển giao diện Việt / Anh
-tests/                   kiểm thử đơn vị (Node test runner + tsx)
+tests/                   kiểm thử đơn vị (Node test runner + tsx; hook React chạy trên jsdom)
 scripts/start-standalone.mjs   chạy bản build standalone
 ```
 
