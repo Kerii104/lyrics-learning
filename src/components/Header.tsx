@@ -33,7 +33,7 @@ export function Header({
     <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-line bg-bg/85 backdrop-blur">
       <div className="mx-auto flex h-full max-w-[1480px] items-center gap-3 px-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent font-jp text-lg font-bold text-accent-fg">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-strong font-jp text-lg font-bold text-accent-fg shadow-sm">
             歌
           </span>
           <div className="min-w-0 leading-tight">

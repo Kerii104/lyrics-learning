@@ -72,7 +72,7 @@ export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji }
   };
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+    <article className="animate-card-in rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
       <header className="flex items-center gap-2">
         <span className="font-mono text-xs text-muted">#{index + 1}</span>
         <LevelBadge level={a.level} dict={dict} title={dict.analysis.level} />
