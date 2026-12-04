@@ -1,0 +1,250 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import type { AnalysisEntry } from "@/components/AnalysisPanel";
+import { analyzeLyrics, ApiError, fetchSong } from "@/lib/client/api";
+import { toggleSelection } from "@/lib/client/selection";
+import type { AiSettings } from "@/lib/client/settings";
+import { getLyricLines } from "@/lib/lyrics/parse";
+import type { AnalyzeMeta, Language, LineAnalysis, Song } from "@/lib/types";
+
+/** Số câu mỗi lần gọi AI và số yêu cầu chạy song song. */
+const BATCH_SIZE = 4;
+const CONCURRENCY = 2;
+
+const resultKey = (language: Language, index: number) => `${language}:${index}`;
+
+export function useLyricsSession(language: Language, settings: AiSettings, onSwitchToAnalysis?: () => void) {
+  const [song, setSong] = useState<Song | null>(null);
+  const [loadingSong, setLoadingSong] = useState(false);
+  const [songError, setSongError] = useState<{ code: string; message: string } | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [results, setResults] = useState<Record<string, LineAnalysis>>({});
+  const [loading, setLoading] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [meta, setMeta] = useState<AnalyzeMeta | null>(null);
+  const [globalError, setGlobalError] = useState<{ code: string; message: string; detail?: string } | null>(null);
+
+  const runId = useRef(0);
+  const lastClicked = useRef<number | null>(null);
+  const songController = useRef<AbortController | null>(null);
+
+  const lines = useMemo(() => (song ? getLyricLines(song.items) : []), [song]);
+
+  useEffect(() => {
+    return () => {
+      songController.current?.abort();
+    };
+  }, []);
+
+  const applySong = useCallback((next: Song) => {
+    runId.current += 1;
+    lastClicked.current = null;
+    setSong(next);
+    setSelected([]);
+    setResults({});
+    setLoading({});
+    setErrors({});
+    setMeta(null);
+    setGlobalError(null);
+  }, []);
+
+  const loadSong = useCallback(
+    async (id: string, title?: string) => {
+      songController.current?.abort();
+      const controller = new AbortController();
+      songController.current = controller;
+      setLoadingSong(true);
+      setSongError(null);
+      try {
+        const loaded = await fetchSong(id, controller.signal, title);
+        if (controller.signal.aborted) return;
+        applySong(loaded);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setSongError({
+          code: err instanceof ApiError ? err.code : "UNKNOWN",
+          message: err instanceof Error ? err.message : "",
+        });
+      } finally {
+        if (!controller.signal.aborted) setLoadingSong(false);
+      }
+    },
+    [applySong],
+  );
+
+  /** Phân tích các dòng `indices` bằng ngôn ngữ `lang` (chia lô, chạy song song có giới hạn). */
+  const runAnalysis = useCallback(
+    async (indices: number[], lang: Language) => {
+      if (!song || indices.length === 0) return;
+      const currentSong = song;
+      const allLines = getLyricLines(currentSong.items);
+      const id = runId.current;
+
+      setLoading((prev) => {
+        const next = { ...prev };
+        for (const index of indices) next[resultKey(lang, index)] = true;
+        return next;
+      });
+      setErrors((prev) => {
+        const next = { ...prev };
+        for (const index of indices) delete next[resultKey(lang, index)];
+        return next;
+      });
+      setGlobalError(null);
+
+      const batches: number[][] = [];
+      for (let i = 0; i < indices.length; i += BATCH_SIZE) {
+        batches.push(indices.slice(i, i + BATCH_SIZE));
+      }
+
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < batches.length) {
+          const batch = batches[cursor++];
+          try {
+            const response = await analyzeLyrics(
+              {
+                song: { title: currentSong.title, artist: currentSong.artist },
+                lines: allLines,
+                targets: batch,
+                language: lang,
+              },
+              settings,
+            );
+            if (runId.current !== id) return;
+            setResults((prev) => {
+              const next = { ...prev };
+              for (const [key, value] of Object.entries(response.results)) {
+                next[resultKey(lang, Number(key))] = value;
+              }
+              return next;
+            });
+            setMeta(response.meta);
+            if (response.error) {
+              const code = response.error.code;
+              setErrors((prev) => {
+                const next = { ...prev };
+                for (const index of batch) {
+                  if (!response.results[String(index)]) next[resultKey(lang, index)] = code;
+                }
+                return next;
+              });
+            }
+          } catch (err) {
+            if (runId.current !== id) return;
+            const code = err instanceof ApiError ? err.code : "UNKNOWN";
+            const detail = err instanceof ApiError ? err.detail : undefined;
+            const message = err instanceof Error ? err.message : "";
+            // Lỗi cấu hình hiển thị một lần ở đầu bảng, không lặp lại trên từng câu.
+            if (code === "AI_NOT_CONFIGURED" || code === "AI_AUTH") {
+              setGlobalError({ code, message, detail });
+            }
+            setErrors((prev) => {
+              const next = { ...prev };
+              for (const index of batch) next[resultKey(lang, index)] = code;
+              return next;
+            });
+          } finally {
+            if (runId.current === id) {
+              setLoading((prev) => {
+                const next = { ...prev };
+                for (const index of batch) delete next[resultKey(lang, index)];
+                return next;
+              });
+            }
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, () => worker()));
+    },
+    [song, settings],
+  );
+
+  const toggleLine = useCallback((index: number, shiftKey: boolean) => {
+    // Phải đọc "điểm neo" trước khi gọi setState: hàm cập nhật chạy ở lần render sau,
+    // lúc đó lastClicked.current đã bị ghi đè thành `index` và khoảng chọn sẽ bị thu về 1 dòng.
+    const anchor = lastClicked.current;
+    setSelected((prev) => toggleSelection(prev, index, anchor, shiftKey));
+    lastClicked.current = index;
+  }, []);
+
+  const analyzed = useMemo(
+    () => new Set(selected.filter((index) => results[resultKey(language, index)])),
+    [selected, results, language],
+  );
+
+  const pending = useMemo(
+    () => selected.filter((index) => !results[resultKey(language, index)] && !loading[resultKey(language, index)]),
+    [selected, results, loading, language],
+  );
+
+  const anyLoading = useMemo(
+    () => selected.some((index) => loading[resultKey(language, index)]),
+    [selected, loading, language],
+  );
+
+  const analyzeSelected = useCallback(() => {
+    if (pending.length > 0) {
+      onSwitchToAnalysis?.();
+      void runAnalysis(pending, language);
+    }
+  }, [pending, language, runAnalysis, onSwitchToAnalysis]);
+
+  const analyzeOne = useCallback(
+    (index: number) => {
+      setSelected((prev) => (prev.includes(index) ? prev : [...prev, index].sort((a, b) => a - b)));
+      onSwitchToAnalysis?.();
+      if (!results[resultKey(language, index)] && !loading[resultKey(language, index)]) {
+        void runAnalysis([index], language);
+      }
+    },
+    [language, results, loading, runAnalysis, onSwitchToAnalysis],
+  );
+
+  const prefetchLanguage = useCallback(
+    (nextLang: Language) => {
+      const viewed = selected.filter((index) => results[resultKey(language, index)]);
+      const missing = viewed.filter((index) => !results[resultKey(nextLang, index)]);
+      if (missing.length > 0) void runAnalysis(missing, nextLang);
+    },
+    [selected, results, language, runAnalysis],
+  );
+
+  const entries: AnalysisEntry[] = useMemo(
+    () =>
+      selected.map((index) => ({
+        index,
+        text: lines[index] ?? "",
+        analysis: results[resultKey(language, index)],
+        loading: Boolean(loading[resultKey(language, index)]),
+        errorCode: errors[resultKey(language, index)],
+      })),
+    [selected, lines, results, loading, errors, language],
+  );
+
+  return {
+    song,
+    setSong,
+    lines,
+    loadingSong,
+    songError,
+    selected,
+    setSelected,
+    analyzed,
+    pendingCount: pending.length,
+    anyLoading,
+    meta,
+    globalError,
+    setGlobalError,
+    entries,
+    applySong,
+    loadSong,
+    toggleLine,
+    analyzeSelected,
+    analyzeOne,
+    prefetchLanguage,
+  };
+}
