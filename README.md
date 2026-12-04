@@ -142,6 +142,7 @@ Nếu một bài không có trong hai nguồn trên, hãy dùng **Dán thủ cô
 5. **Đổi ngôn ngữ** — nút **VI / EN** trên thanh đầu trang đổi toàn bộ phần giải thích, nghĩa từ và bản dịch. Những câu đã có phân tích ở ngôn ngữ mới hiện ra ngay, không gọi lại AI.
 6. **Sao chép** — mỗi thẻ có nút **Sao chép** (Markdown), và **Sao chép tất cả** để lấy toàn bộ các câu đã phân tích.
 7. **Giao diện** — nút mặt trăng/mặt trời để đổi dark/light; trên màn hình nhỏ có hai tab **Lời bài hát** / **Phân tích**.
+8. **Tải lại trang** — khi mở một bài, thanh địa chỉ ghi `?song=<nguồn>:<id>` nên bấm **F5** vẫn mở lại đúng bài. Các câu đang chọn, kết quả phân tích và trạng thái thu gọn được giữ trong `sessionStorage` của tab, nên chỉ mất khi **đóng tab** (hoặc khi bạn bấm quay lại để đóng bài). Mở liên kết ở tab mới sẽ tải lại bài hát từ nguồn, không mang theo kết quả phân tích của tab cũ.
 
 ## 5. Độ chính xác và chống "bịa" kiến thức
 
@@ -155,7 +156,7 @@ Nếu một bài không có trong hai nguồn trên, hãy dùng **Dán thủ cô
 ## 6. Kiểm thử và chất lượng mã
 
 ```bash
-npm test           # kiểm thử đơn vị (parse lời, làm sạch tên bài, gộp & xếp hạng nguồn lời, chọn dòng, chuẩn hóa AI, adapter nhà cung cấp, hook phiên học)
+npm test           # kiểm thử đơn vị (parse lời, làm sạch tên bài, gộp & xếp hạng nguồn lời, chọn dòng, chuẩn hóa AI, adapter nhà cung cấp, hook phiên học, thanh địa chỉ & lưu phiên)
 npm run typecheck  # TypeScript
 npm run lint       # ESLint
 npm run build      # bản build production
@@ -179,7 +180,7 @@ src/
   lib/
     ai/                  prompt, schema, adapter từng nhà cung cấp, chuẩn hóa & chống bịa, bộ nhớ đệm
     lyrics/              gộp nhiều nguồn (LRCLIB, VocaDB), xếp hạng & loại trùng, làm sạch tên bài, tách lời (bỏ timestamp LRC, nhãn đoạn, dòng ghi công)
-    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng và thu gọn thẻ, hook phiên học (use-lyrics-session)
+    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng và thu gọn thẻ, hook phiên học (use-lyrics-session), thanh địa chỉ (song-url), lưu phiên (session-store)
     server/              tiện ích HTTP, giới hạn tần suất
     i18n.ts              từ điển giao diện Việt / Anh
 tests/                   kiểm thử đơn vị (Node test runner + tsx; hook và component React chạy trên jsdom)

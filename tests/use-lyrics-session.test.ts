@@ -168,6 +168,9 @@ beforeEach(() => {
   analyzeCalls = [];
   songHandler = null;
   analyzeHandler = analyzeReply;
+  // Mỗi bài kiểm thử bắt đầu như một tab mới: không có bản lưu phiên, thanh địa chỉ trống.
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 afterEach(() => {
@@ -785,5 +788,115 @@ test("đổi bài hát: xóa lựa chọn và trạng thái thu gọn", async ()
   assert.equal(session.current.collapsed.size, 0);
   assert.equal(session.current.analyzed.size, 0, "bài mới chưa có câu nào được dịch");
 
+  await session.unmount();
+});
+
+/* ---------- Thanh địa chỉ và khôi phục sau khi tải lại trang ---------- */
+
+const searchParams = () => new URLSearchParams(window.location.search);
+
+test("mở bài hát thì thanh địa chỉ ghi ?song=<id>; đóng bài hát thì trở về trang tìm kiếm", async () => {
+  const session = await renderSession();
+  await act(async () => {
+    session.current.applySong(SONG);
+  });
+  assert.equal(searchParams().get("song"), "lrclib:1");
+  assert.equal(searchParams().get("title"), "Bài thử");
+
+  await act(async () => {
+    session.current.setSong(null);
+  });
+  assert.equal(window.location.search, "");
+  await session.unmount();
+});
+
+test("tải lại trang: khôi phục bài hát, lựa chọn, kết quả và trạng thái thu gọn mà không gọi lại API", async () => {
+  const first = await renderWithSong();
+  await act(async () => {
+    first.current.toggleLine(0, false);
+    first.current.toggleLine(1, false);
+  });
+  await act(async () => {
+    first.current.analyzeSelected();
+    await settle();
+  });
+  await act(async () => {
+    first.current.toggleLine(2, false);
+  });
+  assert.deepEqual(sorted(first), [0, 1]);
+  await first.unmount();
+
+  // "Tải lại trang": hook mới, cùng thanh địa chỉ và cùng sessionStorage.
+  songRequests = [];
+  analyzeCalls = [];
+  const second = await renderSession();
+  await settle();
+  assert.equal(second.current.song?.id, "lrclib:1");
+  assert.deepEqual(second.current.selected, [0, 1, 2]);
+  assert.deepEqual(sorted(second), [0, 1]);
+  assert.deepEqual(
+    second.current.entries.map((entry) => entry.analysis?.natural),
+    ["vi: 一行目", "vi: 二行目", undefined],
+  );
+  assert.equal(second.current.analyzed.has(0), true);
+  assert.deepEqual(songRequests, []);
+  assert.deepEqual(analyzeCalls, []);
+  await second.unmount();
+});
+
+test("thanh địa chỉ có bài hát nhưng chưa có bản lưu: tải lại bài hát từ nguồn", async () => {
+  window.history.replaceState(null, "", "/?song=lrclib%3A7&title=B%C3%A0i+th%E1%BB%AD");
+  const session = await renderSession();
+  await settle();
+  assert.deepEqual(songRequests, ["lrclib:7"]);
+  assert.equal(session.current.song?.id, "lrclib:7");
+  assert.equal(searchParams().get("song"), "lrclib:7");
+  await session.unmount();
+});
+
+test("bài dán thủ công được khôi phục sau khi tải lại trang", async () => {
+  const manual: Song = {
+    id: null,
+    title: "Tự dán",
+    artist: "",
+    source: "manual",
+    items: [{ type: "line", text: "一行目" }],
+  };
+  const first = await renderSession();
+  await act(async () => {
+    first.current.applySong(manual);
+  });
+  assert.equal(window.location.search, "");
+  await first.unmount();
+
+  const second = await renderSession();
+  await settle();
+  assert.equal(second.current.song?.title, "Tự dán");
+  assert.deepEqual(second.current.lines, ["一行目"]);
+  assert.deepEqual(songRequests, []);
+  await second.unmount();
+});
+
+test("đóng bài hát: bản lưu bị xóa, tải lại trang không mở lại bài cũ", async () => {
+  const first = await renderWithSong();
+  await act(async () => {
+    first.current.setSong(null);
+  });
+  await first.unmount();
+
+  const second = await renderSession();
+  await settle();
+  assert.equal(second.current.song, null);
+  assert.deepEqual(songRequests, []);
+  await second.unmount();
+});
+
+test("bản lưu hỏng: bỏ qua và tải lại bài hát ghi trong thanh địa chỉ", async () => {
+  window.sessionStorage.setItem("uk-session", "{không phải JSON");
+  window.history.replaceState(null, "", "/?song=lrclib%3A1");
+  const session = await renderSession();
+  await settle();
+  assert.deepEqual(songRequests, ["lrclib:1"]);
+  assert.equal(session.current.song?.id, "lrclib:1");
   await session.unmount();
 });

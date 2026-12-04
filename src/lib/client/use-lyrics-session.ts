@@ -9,7 +9,14 @@ import {
   toggleSelection,
   type SelectionState,
 } from "@/lib/client/selection";
+import {
+  clearSession,
+  readSession,
+  writeSession,
+  type SessionSnapshot,
+} from "@/lib/client/session-store";
 import type { AiSettings } from "@/lib/client/settings";
+import { readSongFromSearch, writeSongToUrl } from "@/lib/client/song-url";
 import { getLyricLines } from "@/lib/lyrics/parse";
 import type { AnalysisEntry, AnalyzeMeta, Language, LineAnalysis, Song } from "@/lib/types";
 
@@ -95,6 +102,84 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
     },
     [applySong],
   );
+
+  /** Khôi phục phiên đã lưu (sau khi tải lại trang) mà không gọi lại API. */
+  const restoreSession = useCallback(
+    (snapshot: SessionSnapshot & { song: Song }) => {
+      const lineCount = getLyricLines(snapshot.song.items).length;
+      runId.current += 1;
+      lastClicked.current = null;
+      setSong(snapshot.song);
+      setSelection({
+        selected: snapshot.selected.filter((index) => index >= 0 && index < lineCount),
+        collapsed: new Set(snapshot.collapsed),
+      });
+      setResults(snapshot.results);
+      setLoading({});
+      setErrors({});
+      setMeta(null);
+      setGlobalError(null);
+      onSongApplied?.();
+    },
+    [onSongApplied],
+  );
+
+  /**
+   * Khi trang vừa tải: khôi phục phiên để tải lại trang (F5) không mất bài hát đang mở
+   * và các câu đã dịch. Bài hát lấy từ thanh địa chỉ, kết quả lấy từ sessionStorage.
+   */
+  const bootedRef = useRef(false);
+  useEffect(() => {
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+
+    const fromUrl = readSongFromSearch(window.location.search);
+    const snapshot = readSession();
+    if (fromUrl && snapshot?.song?.id === fromUrl.id) {
+      // Cố ý setState trong effect: đây là lần khôi phục duy nhất khi trang vừa tải, phải đọc
+      // sessionStorage sau khi hydrate nên không thể tính trong lần render đầu.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      restoreSession(snapshot as SessionSnapshot & { song: Song });
+    } else if (fromUrl) {
+      // Chưa có bản lưu (ví dụ mở liên kết ở tab mới): tải lại bài hát từ nguồn.
+      void loadSong(fromUrl.id, fromUrl.title);
+    } else if (snapshot?.song && snapshot.song.id === null) {
+      // Bài dán thủ công không có id để ghi vào thanh địa chỉ nên chỉ khôi phục từ bản lưu.
+      restoreSession(snapshot as SessionSnapshot & { song: Song });
+    }
+  }, [loadSong, restoreSession]);
+
+  /**
+   * Lưu phiên vào sessionStorage mỗi khi bài hát, lựa chọn hoặc kết quả thay đổi.
+   * Lần chạy đầu tiên là trước khi phiên được khôi phục nên bỏ qua.
+   */
+  const bootingRef = useRef(true);
+  useEffect(() => {
+    if (bootingRef.current) {
+      bootingRef.current = false;
+      return;
+    }
+    if (!song) {
+      clearSession();
+      return;
+    }
+    writeSession({
+      song,
+      selected: selection.selected,
+      results,
+      collapsed: [...selection.collapsed],
+    });
+  }, [song, selection, results]);
+
+  /** Ghi bài hát đang mở vào thanh địa chỉ; bỏ qua lần đầu khi bài hát đang được tải lại từ đó. */
+  const urlSyncedRef = useRef(false);
+  useEffect(() => {
+    if (!urlSyncedRef.current) {
+      urlSyncedRef.current = true;
+      if (!song && readSongFromSearch(window.location.search)) return;
+    }
+    writeSongToUrl(song?.id ?? null, song?.title);
+  }, [song]);
 
   /** Phân tích các dòng `indices` bằng ngôn ngữ `lang` (chia lô, chạy song song có giới hạn). */
   const runAnalysis = useCallback(
