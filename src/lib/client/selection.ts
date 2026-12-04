@@ -20,3 +20,31 @@ export function toggleSelection(
     ? prev.filter((value) => value !== index)
     : [...prev, index].sort((a, b) => a - b);
 }
+
+/** Một khoảng dòng liền kề (từ `start` đến `end`, tính theo chỉ số dòng 0-based). */
+export interface LineRun {
+  start: number;
+  end: number;
+}
+
+/**
+ * Gom các dòng đã có phân tích thành từng khoảng liền kề, để bảng lời bài hát có thể
+ * thu gọn mỗi khoảng thành một hàng khi người dùng tiếp tục dịch những câu khác.
+ * Chỉ số ngoài phạm vi `0..lineCount-1` được bỏ qua.
+ */
+export function analyzedRuns(lineCount: number, analyzed: ReadonlySet<number>): LineRun[] {
+  const runs: LineRun[] = [];
+  let start = -1;
+
+  for (let index = 0; index < lineCount; index += 1) {
+    if (analyzed.has(index)) {
+      if (start < 0) start = index;
+    } else if (start >= 0) {
+      runs.push({ start, end: index - 1 });
+      start = -1;
+    }
+  }
+  if (start >= 0) runs.push({ start, end: lineCount - 1 });
+
+  return runs;
+}

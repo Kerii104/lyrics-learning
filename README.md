@@ -132,7 +132,7 @@ Nếu một bài không có trong hai nguồn trên, hãy dùng **Dán thủ cô
 
 1. **Tìm bài hát** — nhập tên bài, ca sĩ hoặc từ khóa (kanji, kana, romaji hoặc tiếng Anh), rồi bấm **Tìm**. Chọn một kết quả để tải lời.
 2. **Dán thủ công** — nếu không tìm thấy bài (hoặc nguồn không có lời), chuyển sang tab **Dán thủ công**, dán lời vào ô văn bản (mỗi dòng một câu; có thể dán cả định dạng LRC có timestamp) rồi bấm **Dùng lời này**.
-3. **Chọn câu** — bấm vào một dòng để chọn; **Shift + bấm** để chọn nhiều dòng liền kề; **Chọn tất cả** / **Bỏ chọn** ở thanh công cụ. Các câu đã chọn hiện ngay trong khung **Phân tích** bên phải.
+3. **Chọn câu** — bấm vào một dòng để chọn; **Shift + bấm** để chọn nhiều dòng liền kề; **Chọn tất cả** / **Bỏ chọn** ở thanh công cụ. Các câu đã chọn hiện ngay trong khung **Phân tích** bên phải. Bật **Thu gọn câu đã dịch** để gộp các câu đã có phân tích thành một hàng (bấm vào hàng đó để mở lại) — tiện khi dịch dần từng câu trong bài; tùy chọn này được ghi nhớ.
 4. **Phân tích** — bấm **Phân tích N câu** (hoặc biểu tượng ✨ ở cuối một dòng để phân tích riêng câu đó). Mỗi câu hiển thị:
    - Câu gốc kèm **furigana**; bật thêm **romaji** để hiện cả kana và romaji.
    - **Dịch sát nghĩa** và **dịch tự nhiên** (trong ngữ cảnh bài hát), kèm ghi chú ngữ cảnh.
