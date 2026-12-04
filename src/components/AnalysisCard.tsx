@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Check,
+  ChevronUp,
   Copy,
   ExternalLink,
   GraduationCap,
@@ -25,6 +26,8 @@ interface Props {
   dict: Dict;
   showFurigana: boolean;
   showRomaji: boolean;
+  /** Khi có: hiện nút "Thu gọn" để thu thẻ này lại thành một dòng ngắn. */
+  onCollapse?: () => void;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -60,7 +63,7 @@ function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode
   );
 }
 
-export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji }: Props) {
+export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji, onCollapse }: Props) {
   const [copied, setCopied] = useState(false);
   const a = analysis;
 
@@ -76,15 +79,28 @@ export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji }
       <header className="flex items-center gap-2">
         <span className="font-mono text-xs text-muted">#{index + 1}</span>
         <LevelBadge level={a.level} dict={dict} title={dict.analysis.level} />
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-fg"
-          title={dict.analysis.copy}
-        >
-          {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-          <span>{copied ? dict.analysis.copied : dict.analysis.copy}</span>
-        </button>
+        <div className="ml-auto flex items-center gap-1">
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+              title={dict.analysis.collapse}
+            >
+              <ChevronUp className="size-3.5" aria-hidden />
+              <span>{dict.analysis.collapse}</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            title={dict.analysis.copy}
+          >
+            {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+            <span>{copied ? dict.analysis.copied : dict.analysis.copy}</span>
+          </button>
+        </div>
       </header>
 
       {/* Câu gốc + furigana */}

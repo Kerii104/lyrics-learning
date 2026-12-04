@@ -132,7 +132,7 @@ Nếu một bài không có trong hai nguồn trên, hãy dùng **Dán thủ cô
 
 1. **Tìm bài hát** — nhập tên bài, ca sĩ hoặc từ khóa (kanji, kana, romaji hoặc tiếng Anh), rồi bấm **Tìm**. Chọn một kết quả để tải lời.
 2. **Dán thủ công** — nếu không tìm thấy bài (hoặc nguồn không có lời), chuyển sang tab **Dán thủ công**, dán lời vào ô văn bản (mỗi dòng một câu; có thể dán cả định dạng LRC có timestamp) rồi bấm **Dùng lời này**.
-3. **Chọn câu** — bấm vào một dòng để chọn; **Shift + bấm** để chọn nhiều dòng liền kề; **Chọn tất cả** / **Bỏ chọn** ở thanh công cụ. Các câu đã chọn hiện ngay trong khung **Phân tích** bên phải. Bật **Thu gọn câu đã dịch** để gộp các câu đã có phân tích thành một hàng (bấm vào hàng đó để mở lại) — tiện khi dịch dần từng câu trong bài; tùy chọn này được ghi nhớ.
+3. **Chọn câu** — bấm vào một dòng để chọn; **Shift + bấm** để chọn nhiều dòng liền kề; **Chọn tất cả** / **Bỏ chọn** ở thanh công cụ. Các câu đã chọn hiện ngay trong khung **Phân tích** bên phải. Câu nào đã có phân tích được tô nền xanh trong khung lời bài hát. Trong khung **Phân tích**, khi bạn chọn thêm một câu chưa dịch, các thẻ đã phân tích tự thu gọn thành một dòng (số thứ tự + câu tiếng Nhật + nghĩa) để câu mới nổi bật khi dịch tiếp; bấm vào dòng đó để mở lại, hoặc bấm **Thu gọn** trên thẻ để thu lại.
 4. **Phân tích** — bấm **Phân tích N câu** (hoặc biểu tượng ✨ ở cuối một dòng để phân tích riêng câu đó). Mỗi câu hiển thị:
    - Câu gốc kèm **furigana**; bật thêm **romaji** để hiện cả kana và romaji.
    - **Dịch sát nghĩa** và **dịch tự nhiên** (trong ngữ cảnh bài hát), kèm ghi chú ngữ cảnh.
@@ -179,10 +179,10 @@ src/
   lib/
     ai/                  prompt, schema, adapter từng nhà cung cấp, chuẩn hóa & chống bịa, bộ nhớ đệm
     lyrics/              gộp nhiều nguồn (LRCLIB, VocaDB), xếp hạng & loại trùng, làm sạch tên bài, tách lời (bỏ timestamp LRC, nhãn đoạn, dòng ghi công)
-    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng, hook phiên học (use-lyrics-session)
+    client/              gọi API từ trình duyệt, cài đặt, logic chọn dòng và thu gọn thẻ, hook phiên học (use-lyrics-session)
     server/              tiện ích HTTP, giới hạn tần suất
     i18n.ts              từ điển giao diện Việt / Anh
-tests/                   kiểm thử đơn vị (Node test runner + tsx; hook React chạy trên jsdom)
+tests/                   kiểm thử đơn vị (Node test runner + tsx; hook và component React chạy trên jsdom)
 scripts/start-standalone.mjs   chạy bản build standalone
 ```
 

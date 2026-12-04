@@ -21,30 +21,38 @@ export function toggleSelection(
     : [...prev, index].sort((a, b) => a - b);
 }
 
-/** Một khoảng dòng liền kề (từ `start` đến `end`, tính theo chỉ số dòng 0-based). */
-export interface LineRun {
-  start: number;
-  end: number;
+/** Trạng thái chọn dòng của phiên học, kèm các thẻ phân tích đang được thu gọn. */
+export interface SelectionState {
+  /** Các chỉ số dòng đang được chọn, sắp xếp tăng dần. */
+  selected: number[];
+  /** Khóa của các thẻ phân tích đang thu gọn (ví dụ `vi:3`). */
+  collapsed: ReadonlySet<string>;
+}
+
+export function emptySelection(): SelectionState {
+  return { selected: [], collapsed: new Set() };
 }
 
 /**
- * Gom các dòng đã có phân tích thành từng khoảng liền kề, để bảng lời bài hát có thể
- * thu gọn mỗi khoảng thành một hàng khi người dùng tiếp tục dịch những câu khác.
- * Chỉ số ngoài phạm vi `0..lineCount-1` được bỏ qua.
+ * Cập nhật lựa chọn và tự thu gọn các thẻ đã có phân tích khi người dùng chọn thêm một câu
+ * chưa có phân tích: nhờ vậy khi dịch tiếp, những câu đã dịch lùi lại thành một dòng ngắn
+ * và câu mới nổi bật. `keyOf` tạo khóa thẻ theo ngôn ngữ đang xem, `hasResult` cho biết câu
+ * đó đã có phân tích ở ngôn ngữ đó hay chưa.
  */
-export function analyzedRuns(lineCount: number, analyzed: ReadonlySet<number>): LineRun[] {
-  const runs: LineRun[] = [];
-  let start = -1;
-
-  for (let index = 0; index < lineCount; index += 1) {
-    if (analyzed.has(index)) {
-      if (start < 0) start = index;
-    } else if (start >= 0) {
-      runs.push({ start, end: index - 1 });
-      start = -1;
-    }
+export function selectWithCollapse(
+  prev: SelectionState,
+  nextSelected: number[],
+  keyOf: (index: number) => string,
+  hasResult: (index: number) => boolean,
+): SelectionState {
+  const added = nextSelected.filter((index) => !prev.selected.includes(index));
+  if (!added.some((index) => !hasResult(index))) {
+    return { selected: nextSelected, collapsed: prev.collapsed };
   }
-  if (start >= 0) runs.push({ start, end: lineCount - 1 });
-
-  return runs;
+  // Thu gọn mọi thẻ đã có phân tích trong lựa chọn mới (kể cả câu vừa được chọn lại).
+  const collapsed = new Set(prev.collapsed);
+  for (const index of nextSelected) {
+    if (hasResult(index)) collapsed.add(keyOf(index));
+  }
+  return { selected: nextSelected, collapsed };
 }

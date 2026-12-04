@@ -194,6 +194,8 @@ export function App() {
               dict={dict}
               language={language}
               entries={session.entries}
+              collapsed={session.collapsed}
+              onToggleCollapse={session.toggleCollapsed}
               pendingCount={session.pendingCount}
               anyLoading={session.anyLoading}
               meta={session.meta}

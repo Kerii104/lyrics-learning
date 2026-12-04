@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, ListChecks, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Copy, ListChecks, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { AnalysisCard } from "@/components/AnalysisCard";
@@ -13,6 +13,10 @@ interface Props {
   dict: Dict;
   language: Language;
   entries: AnalysisEntry[];
+  /** Các dòng có thẻ phân tích đang được thu gọn. */
+  collapsed: ReadonlySet<number>;
+  /** Bật/tắt thu gọn thẻ phân tích của một dòng. */
+  onToggleCollapse: (index: number) => void;
   /** Số câu đã chọn nhưng chưa có phân tích (và không đang tải). */
   pendingCount: number;
   anyLoading: boolean;
@@ -115,10 +119,52 @@ function PendingCard({
   );
 }
 
+/**
+ * Thẻ phân tích đang thu gọn: chỉ còn số thứ tự, câu tiếng Nhật và nghĩa tự nhiên.
+ * Bấm vào để mở lại phân tích đầy đủ.
+ */
+function CollapsedCard({
+  entry,
+  analysis,
+  dict,
+  onExpand,
+}: {
+  entry: AnalysisEntry;
+  analysis: LineAnalysis;
+  dict: Dict;
+  onExpand: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={false}
+      onClick={onExpand}
+      title={dict.analysis.expand}
+      className="group flex w-full items-start gap-2.5 rounded-2xl border border-line bg-surface/60 px-3 py-2.5 text-left transition-colors hover:bg-surface-2 sm:px-4 sm:py-3"
+    >
+      <ChevronRight
+        className="mt-1 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
+        aria-hidden
+      />
+      <span className="mt-0.5 shrink-0 font-mono text-xs text-muted">#{entry.index + 1}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-jp text-base text-fg" title={entry.text}>
+          {entry.text}
+        </span>
+        <span className="mt-0.5 block truncate text-sm text-muted" title={analysis.natural}>
+          {analysis.natural}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export function AnalysisPanel({
   dict,
   language,
   entries,
+  collapsed,
+  onToggleCollapse,
   pendingCount,
   anyLoading,
   meta,
@@ -234,26 +280,39 @@ export function AnalysisPanel({
             </ol>
           </div>
         ) : (
-          entries.map((entry) =>
-            entry.analysis ? (
+          entries.map((entry) => {
+            const key = `${language}:${entry.index}`;
+            if (!entry.analysis) {
+              return (
+                <PendingCard
+                  key={key}
+                  entry={entry}
+                  dict={dict}
+                  language={language}
+                  onAnalyze={() => onAnalyzeOne(entry.index)}
+                />
+              );
+            }
+            return collapsed.has(entry.index) ? (
+              <CollapsedCard
+                key={key}
+                entry={entry}
+                analysis={entry.analysis}
+                dict={dict}
+                onExpand={() => onToggleCollapse(entry.index)}
+              />
+            ) : (
               <AnalysisCard
-                key={`${language}:${entry.index}`}
+                key={key}
                 index={entry.index}
                 analysis={entry.analysis}
                 dict={dict}
                 showFurigana={showFurigana}
                 showRomaji={showRomaji}
+                onCollapse={() => onToggleCollapse(entry.index)}
               />
-            ) : (
-              <PendingCard
-                key={`${language}:${entry.index}`}
-                entry={entry}
-                dict={dict}
-                language={language}
-                onAnalyze={() => onAnalyzeOne(entry.index)}
-              />
-            ),
-          )
+            );
+          })
         )}
       </div>
     </section>

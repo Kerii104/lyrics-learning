@@ -595,3 +595,195 @@ test("kết quả trả về một phần: dòng có kết quả vẫn hiện, d
 
   await session.unmount();
 });
+
+/* ---------- Thu gọn thẻ đã phân tích ---------- */
+
+const sorted = (session: Harness) => [...session.current.collapsed].sort((a, b) => a - b);
+
+test("chọn thêm câu chưa dịch: các thẻ đã phân tích tự thu gọn, câu mới vẫn mở", async () => {
+  const session = await renderWithSong();
+
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(session.current.analyzed.size, 2);
+  assert.equal(session.current.collapsed.size, 0, "vừa phân tích xong thì thẻ vẫn mở để đọc");
+
+  // Chọn thêm câu 3 (chưa dịch): hai thẻ cũ thu gọn lại.
+  await act(async () => {
+    session.current.toggleLine(2, false);
+  });
+  assert.deepEqual(sorted(session), [0, 1]);
+
+  // Phân tích câu 3: kết quả mới vẫn mở.
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.deepEqual(sorted(session), [0, 1]);
+
+  // Bấm mở lại thẻ câu 2.
+  await act(async () => {
+    session.current.toggleCollapsed(1);
+  });
+  assert.deepEqual(sorted(session), [0]);
+
+  // Chọn tiếp câu 4: các thẻ đã dịch lại thu gọn (kể cả câu 3 vừa dịch).
+  await act(async () => {
+    session.current.toggleLine(3, false);
+  });
+  assert.deepEqual(sorted(session), [0, 1, 2]);
+
+  await session.unmount();
+});
+
+test("chọn lại câu đã dịch, bỏ chọn hoặc bấm phân tích câu đã có: không thu gọn", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+
+  // Bỏ chọn câu 2 rồi chọn lại: câu này đã có phân tích nên không thu gọn.
+  await act(async () => {
+    session.current.toggleLine(1, false);
+  });
+  assert.equal(session.current.collapsed.size, 0);
+  await act(async () => {
+    session.current.toggleLine(1, false);
+  });
+  assert.deepEqual(session.current.selected, [0, 1]);
+  assert.equal(session.current.collapsed.size, 0);
+
+  // Bấm "Phân tích câu này" trên một câu đã có kết quả: chỉ chọn lại, không thu gọn.
+  await act(async () => {
+    session.current.toggleLine(0, false);
+  });
+  await act(async () => {
+    session.current.analyzeOne(0);
+    await settle();
+  });
+  assert.equal(session.current.collapsed.size, 0);
+
+  // Chọn tất cả: có câu chưa dịch nên các thẻ đã dịch thu gọn.
+  await act(async () => {
+    session.current.setSelected([0, 1, 2, 3, 4]);
+  });
+  assert.deepEqual(sorted(session), [0, 1]);
+
+  await session.unmount();
+});
+
+test("bấm phân tích một câu mới: các thẻ đã dịch thu gọn, thẻ mới mở khi có kết quả", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.analyzeOne(0);
+    await settle();
+  });
+  assert.equal(session.current.collapsed.size, 0);
+
+  await act(async () => {
+    session.current.analyzeOne(3);
+    await settle();
+  });
+  assert.deepEqual(sorted(session), [0]);
+  assert.equal(session.current.entries.find((entry) => entry.index === 3)?.analysis?.natural, "vi: 四行目");
+
+  await session.unmount();
+});
+
+test("thu gọn theo từng ngôn ngữ: đổi ngôn ngữ thì thẻ mở lại", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  await act(async () => {
+    session.current.toggleLine(2, false); // câu chưa dịch
+  });
+  assert.deepEqual(sorted(session), [0]);
+
+  // Đổi sang tiếng Anh: bản tiếng Anh của câu 1 được tải, thẻ tiếng Anh không bị thu gọn.
+  await act(async () => {
+    session.current.prefetchLanguage("en");
+    await settle();
+  });
+  await session.rerender("en");
+  assert.equal(session.current.collapsed.size, 0);
+  assert.equal(session.current.entries[0].analysis?.natural, "en: 一行目");
+
+  // Đổi lại tiếng Việt: thẻ tiếng Việt vẫn thu gọn như cũ.
+  await session.rerender("vi");
+  assert.deepEqual(sorted(session), [0]);
+
+  await session.unmount();
+});
+
+test("câu đã dịch vẫn được đánh dấu sau khi bỏ chọn", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+    session.current.toggleLine(1, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.deepEqual([...session.current.analyzed].sort((a, b) => a - b), [0, 1]);
+
+  // Bỏ chọn cả hai: kết quả vẫn còn trong phiên nên dòng vẫn được đánh dấu là đã dịch.
+  await act(async () => {
+    session.current.setSelected([]);
+  });
+  assert.deepEqual(session.current.selected, []);
+  assert.deepEqual([...session.current.analyzed].sort((a, b) => a - b), [0, 1]);
+
+  // Chọn lại: không gọi lại AI.
+  await act(async () => {
+    session.current.toggleLine(1, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  assert.equal(analyzeCalls.length, 1);
+  assert.equal(session.current.entries[0].analysis?.natural, "vi: 二行目");
+
+  await session.unmount();
+});
+
+test("đổi bài hát: xóa lựa chọn và trạng thái thu gọn", async () => {
+  const session = await renderWithSong();
+  await act(async () => {
+    session.current.toggleLine(0, false);
+  });
+  await act(async () => {
+    session.current.analyzeSelected();
+    await settle();
+  });
+  await act(async () => {
+    session.current.toggleLine(1, false);
+  });
+  assert.equal(session.current.collapsed.size, 1);
+
+  await act(async () => {
+    session.current.applySong({ ...SONG, id: "lrclib:2", title: "Bài khác" });
+  });
+  assert.deepEqual(session.current.selected, []);
+  assert.equal(session.current.collapsed.size, 0);
+  assert.equal(session.current.analyzed.size, 0, "bài mới chưa có câu nào được dịch");
+
+  await session.unmount();
+});

@@ -111,12 +111,6 @@ export const dictionaries = {
       hint: "Click để chọn · Shift + click để chọn nhiều dòng liền kề",
       analyzeLine: "Phân tích câu này",
       analyzed: "Đã có phân tích",
-      collapseAnalyzed: "Thu gọn câu đã dịch",
-      translatedSingle: "Đã dịch câu {n}",
-      translatedRange: "Đã dịch câu {from}–{to}",
-      foldOneLine: "1 dòng",
-      expandRun: "Mở các câu đã dịch",
-      collapseRun: "Thu gọn các câu đã dịch",
       empty: "Bài hát này không có dòng lyric nào để chọn.",
     },
     analysis: {
@@ -124,6 +118,8 @@ export const dictionaries = {
       analyze: "Phân tích {n} câu",
       analyzeOne: "Phân tích câu này",
       analyzing: "Đang phân tích…",
+      collapse: "Thu gọn",
+      expand: "Mở ra",
       emptyTitle: "Chưa chọn câu nào",
       emptyDesc: "Chọn một hoặc nhiều dòng lyric ở bảng bên trái để xem phân tích.",
       steps: [
@@ -302,12 +298,6 @@ export const dictionaries = {
       hint: "Click to select · Shift + click to select a range",
       analyzeLine: "Analyze this line",
       analyzed: "Analysis available",
-      collapseAnalyzed: "Collapse translated lines",
-      translatedSingle: "Translated line {n}",
-      translatedRange: "Translated lines {from}–{to}",
-      foldOneLine: "1 line",
-      expandRun: "Expand translated lines",
-      collapseRun: "Collapse translated lines",
       empty: "This song has no selectable lyric lines.",
     },
     analysis: {
@@ -315,6 +305,8 @@ export const dictionaries = {
       analyze: "Analyze {n} lines",
       analyzeOne: "Analyze this line",
       analyzing: "Analyzing…",
+      collapse: "Collapse",
+      expand: "Expand",
       emptyTitle: "No lines selected",
       emptyDesc: "Select one or more lyric lines on the left to see the analysis.",
       steps: [

@@ -9,7 +9,7 @@
     "start": "node scripts/start-standalone.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/lyrics.test.ts tests/lyrics-sources.test.ts tests/ai.test.ts tests/selection.test.ts tests/use-lyrics-session.test.ts tests/lyrics-panel.test.ts"
+    "test": "node --import tsx --test tests/lyrics.test.ts tests/lyrics-sources.test.ts tests/ai.test.ts tests/selection.test.ts tests/use-lyrics-session.test.ts tests/lyrics-panel.test.ts tests/analysis-panel.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.87.0",

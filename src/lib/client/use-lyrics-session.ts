@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { analyzeLyrics, ApiError, fetchSong } from "@/lib/client/api";
-import { toggleSelection } from "@/lib/client/selection";
+import {
+  emptySelection,
+  selectWithCollapse,
+  toggleSelection,
+  type SelectionState,
+} from "@/lib/client/selection";
 import type { AiSettings } from "@/lib/client/settings";
 import { getLyricLines } from "@/lib/lyrics/parse";
 import type { AnalysisEntry, AnalyzeMeta, Language, LineAnalysis, Song } from "@/lib/types";
@@ -31,7 +36,8 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
   const [song, setSong] = useState<Song | null>(null);
   const [loadingSong, setLoadingSong] = useState(false);
   const [songError, setSongError] = useState<{ code: string; message: string } | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selection, setSelection] = useState<SelectionState>(emptySelection);
+  const selected = selection.selected;
   const [results, setResults] = useState<Record<string, LineAnalysis>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -55,7 +61,7 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
       runId.current += 1;
       lastClicked.current = null;
       setSong(next);
-      setSelected([]);
+      setSelection(emptySelection());
       setResults({});
       setLoading({});
       setErrors({});
@@ -179,17 +185,68 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
     [song, settings],
   );
 
-  const toggleLine = useCallback((index: number, shiftKey: boolean) => {
-    // Phải đọc "điểm neo" trước khi gọi setState: hàm cập nhật chạy ở lần render sau,
-    // lúc đó lastClicked.current đã bị ghi đè thành `index` và khoảng chọn sẽ bị thu về 1 dòng.
-    const anchor = lastClicked.current;
-    setSelected((prev) => toggleSelection(prev, index, anchor, shiftKey));
-    lastClicked.current = index;
-  }, []);
+  /** Khóa thẻ phân tích của một dòng ở ngôn ngữ đang xem. */
+  const keyOf = useCallback((index: number) => resultKey(language, index), [language]);
+  const hasResult = useCallback(
+    (index: number) => Boolean(results[resultKey(language, index)]),
+    [results, language],
+  );
 
-  const analyzed = useMemo(
-    () => new Set(selected.filter((index) => results[resultKey(language, index)])),
-    [selected, results, language],
+  /**
+   * Đổi lựa chọn. Khi người dùng chọn thêm một câu chưa có phân tích thì các thẻ đã phân tích
+   * tự thu gọn lại, để câu mới nổi bật khi dịch tiếp.
+   */
+  const setSelected = useCallback(
+    (next: number[]) => {
+      setSelection((prev) => selectWithCollapse(prev, next, keyOf, hasResult));
+    },
+    [keyOf, hasResult],
+  );
+
+  const toggleLine = useCallback(
+    (index: number, shiftKey: boolean) => {
+      // Phải đọc "điểm neo" trước khi gọi setState: hàm cập nhật chạy ở lần render sau,
+      // lúc đó lastClicked.current đã bị ghi đè thành `index` và khoảng chọn sẽ bị thu về 1 dòng.
+      const anchor = lastClicked.current;
+      setSelection((prev) =>
+        selectWithCollapse(prev, toggleSelection(prev.selected, index, anchor, shiftKey), keyOf, hasResult),
+      );
+      lastClicked.current = index;
+    },
+    [keyOf, hasResult],
+  );
+
+  /** Bật/tắt thu gọn thủ công cho thẻ phân tích của một dòng. */
+  const toggleCollapsed = useCallback(
+    (index: number) => {
+      setSelection((prev) => {
+        const key = resultKey(language, index);
+        const collapsed = new Set(prev.collapsed);
+        if (collapsed.has(key)) collapsed.delete(key);
+        else collapsed.add(key);
+        return { selected: prev.selected, collapsed };
+      });
+    },
+    [language],
+  );
+
+  /**
+   * Các dòng đã có phân tích ở ngôn ngữ đang xem, kể cả dòng không còn được chọn:
+   * bảng lời bài hát dùng tập này để đánh dấu những câu đã được dịch.
+   */
+  const analyzed = useMemo(() => {
+    const prefix = `${language}:`;
+    return new Set(
+      Object.keys(results)
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => Number(key.slice(prefix.length))),
+    );
+  }, [results, language]);
+
+  /** Các dòng đang chọn có thẻ phân tích đang thu gọn (ở ngôn ngữ đang xem). */
+  const collapsed = useMemo(
+    () => new Set(selected.filter((index) => selection.collapsed.has(resultKey(language, index)))),
+    [selected, selection.collapsed, language],
   );
 
   const pending = useMemo(
@@ -211,13 +268,20 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
 
   const analyzeOne = useCallback(
     (index: number) => {
-      setSelected((prev) => (prev.includes(index) ? prev : [...prev, index].sort((a, b) => a - b)));
+      setSelection((prev) =>
+        selectWithCollapse(
+          prev,
+          prev.selected.includes(index) ? prev.selected : [...prev.selected, index].sort((a, b) => a - b),
+          keyOf,
+          hasResult,
+        ),
+      );
       onSwitchToAnalysis?.();
       if (!results[resultKey(language, index)] && !loading[resultKey(language, index)]) {
         void runAnalysis([index], language);
       }
     },
-    [language, results, loading, runAnalysis, onSwitchToAnalysis],
+    [keyOf, hasResult, language, results, loading, runAnalysis, onSwitchToAnalysis],
   );
 
   const prefetchLanguage = useCallback(
@@ -250,6 +314,8 @@ export function useLyricsSession(language: Language, settings: AiSettings, optio
     selected,
     setSelected,
     analyzed,
+    collapsed,
+    toggleCollapsed,
     pendingCount: pending.length,
     anyLoading,
     meta,

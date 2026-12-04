@@ -1,7 +1,7 @@
 import "./helpers/dom"; // phải đứng đầu file: react-dom cần window/document ngay khi nạp
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, test } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
@@ -9,7 +9,7 @@ import { LyricsPanel } from "../src/components/LyricsPanel";
 import { getDictionary, type Dict } from "../src/lib/i18n";
 import type { Song } from "../src/lib/types";
 
-const LINES = ["一行目", "二行目", "三行目", "四行目", "五行目"];
+const LINES = ["一行目", "二行目", "三行目"];
 
 const SONG: Song = {
   id: "lrclib:1",
@@ -18,75 +18,62 @@ const SONG: Song = {
   source: "lrclib",
   items: [
     { type: "line", text: LINES[0] },
-    { type: "section", text: "Verse" }, // nhãn đoạn nằm giữa các dòng đã dịch
+    { type: "section", text: "Verse" },
     { type: "line", text: LINES[1] },
+    { type: "credit", text: "作詞: テスト" },
     { type: "line", text: LINES[2] },
-    { type: "line", text: LINES[3] },
-    { type: "line", text: LINES[4] },
   ],
 };
 
 const dict: Dict = getDictionary("vi");
 
 interface Panel {
+  lineRows(): HTMLLIElement[];
   lineTexts(): string[];
-  foldButtons(): HTMLButtonElement[];
-  toggleButton(): HTMLButtonElement;
-  hasSection(): boolean;
-  click(button: HTMLButtonElement): Promise<void>;
-  rerender(analyzed: number[], song?: Song): Promise<void>;
+  buttons(): HTMLButtonElement[];
+  click(button: HTMLButtonElement, shiftKey?: boolean): Promise<void>;
   unmount(): Promise<void>;
 }
 
-async function renderPanel(analyzed: number[], song: Song = SONG): Promise<Panel> {
+async function renderPanel(selected: number[] = [], analyzed: number[] = []): Promise<Panel> {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root: Root = createRoot(container);
 
-  const render = (nextAnalyzed: number[], nextSong: Song) =>
-    act(async () => {
-      root.render(
-        createElement(LyricsPanel, {
-          dict,
-          song: nextSong,
-          lines: LINES,
-          selected: nextAnalyzed,
-          analyzed: new Set(nextAnalyzed),
-          pendingCount: 0,
-          anyLoading: false,
-          onToggle: () => {},
-          onSelectAll: () => {},
-          onClear: () => {},
-          onAnalyzeOne: () => {},
-          onAnalyzeSelected: () => {},
-          onBack: () => {},
-        }),
-      );
-    });
+  await act(async () => {
+    root.render(
+      createElement(LyricsPanel, {
+        dict,
+        song: SONG,
+        lines: LINES,
+        selected,
+        analyzed: new Set(analyzed),
+        pendingCount: 0,
+        anyLoading: false,
+        onToggle: () => {},
+        onSelectAll: () => {},
+        onClear: () => {},
+        onAnalyzeOne: () => {},
+        onAnalyzeSelected: () => {},
+        onBack: () => {},
+      }),
+    );
+  });
 
-  await render(analyzed, song);
-
-  const buttons = (selector: string) =>
-    Array.from(container.querySelectorAll<HTMLButtonElement>(selector));
+  const buttons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button"));
 
   return {
-    lineTexts: () => buttons("ul li button[aria-pressed] span.font-jp").map((span) => span.textContent ?? ""),
-    foldButtons: () => buttons("ul li button[aria-expanded]"),
-    toggleButton: () => {
-      const button = buttons("button[aria-pressed]").find((item) =>
-        item.textContent?.includes(dict.lyrics.collapseAnalyzed),
-      );
-      assert.ok(button, "không tìm thấy nút Thu gọn câu đã dịch");
-      return button;
-    },
-    hasSection: () =>
-      Array.from(container.querySelectorAll("ul li")).some((li) => li.textContent === "Verse"),
-    async click(button) {
+    lineRows: () => Array.from(container.querySelectorAll<HTMLLIElement>("ul li:has(> button[aria-pressed])")),
+    lineTexts: () =>
+      Array.from(container.querySelectorAll<HTMLSpanElement>("ul li button[aria-pressed] span.font-jp")).map(
+        (span) => span.textContent ?? "",
+      ),
+    buttons,
+    async click(button, shiftKey = false) {
       await act(async () => {
-        button.click();
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey }));
       });
     },
-    rerender: (nextAnalyzed, nextSong = SONG) => render(nextAnalyzed, nextSong),
     async unmount() {
       await act(async () => {
         root.unmount();
@@ -96,99 +83,91 @@ async function renderPanel(analyzed: number[], song: Song = SONG): Promise<Panel
   };
 }
 
-beforeEach(() => {
-  window.localStorage.clear();
-});
-
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-test("mặc định: hiện đủ các dòng, không có hàng thu gọn", async () => {
-  const panel = await renderPanel([0, 1, 2]);
+test("hiện đủ các dòng, nhãn đoạn và dòng ghi công; không còn nút thu gọn", async () => {
+  const panel = await renderPanel();
   assert.deepEqual(panel.lineTexts(), LINES);
-  assert.equal(panel.foldButtons().length, 0);
-  assert.equal(panel.hasSection(), true);
-  assert.equal(panel.toggleButton().getAttribute("aria-pressed"), "false");
+  const texts = Array.from(document.querySelectorAll("ul li")).map((li) => li.textContent ?? "");
+  assert.ok(texts.includes("Verse"));
+  assert.ok(texts.includes("作詞: テスト"));
+  assert.equal(
+    panel.buttons().some((button) => button.textContent?.includes("Thu gọn")),
+    false,
+  );
   await panel.unmount();
 });
 
-test("bật Thu gọn: các dòng đã dịch liền kề gộp thành một hàng, bấm để mở lại", async () => {
-  const panel = await renderPanel([0, 1, 2]);
-  await panel.click(panel.toggleButton());
-  assert.equal(panel.toggleButton().getAttribute("aria-pressed"), "true");
+test("câu đã dịch được tô nền xanh và có viền trái, câu chưa dịch thì không", async () => {
+  const panel = await renderPanel([], [1]);
+  const [first, second, third] = panel.lineRows();
 
-  const folds = panel.foldButtons();
-  assert.equal(folds.length, 1);
-  assert.equal(folds[0].getAttribute("aria-expanded"), "false");
-  assert.match(folds[0].textContent ?? "", /Đã dịch câu 1–3/);
-  assert.match(folds[0].textContent ?? "", /3 dòng/);
-  assert.deepEqual(panel.lineTexts(), ["四行目", "五行目"]);
-  assert.equal(panel.hasSection(), false, "nhãn đoạn nằm trong khoảng đã dịch cũng bị ẩn");
+  assert.equal(second.dataset.analyzed, "true");
+  assert.match(second.className, /border-ok/);
+  assert.match(second.className, /bg-ok\/10/);
 
-  // Bấm vào hàng tiêu đề: mở lại đủ các dòng.
-  await panel.click(folds[0]);
-  assert.equal(panel.foldButtons()[0].getAttribute("aria-expanded"), "true");
-  assert.deepEqual(panel.lineTexts(), LINES);
-  assert.equal(panel.hasSection(), true);
-
-  // Bấm lần nữa: thu gọn lại.
-  await panel.click(panel.foldButtons()[0]);
-  assert.deepEqual(panel.lineTexts(), ["四行目", "五行目"]);
-
-  // Tắt hẳn: không còn hàng tiêu đề.
-  await panel.click(panel.toggleButton());
-  assert.equal(panel.toggleButton().getAttribute("aria-pressed"), "false");
-  assert.equal(panel.foldButtons().length, 0);
-  assert.deepEqual(panel.lineTexts(), LINES);
+  for (const row of [first, third]) {
+    assert.equal(row.dataset.analyzed, undefined);
+    assert.match(row.className, /border-transparent/);
+    assert.doesNotMatch(row.className, /bg-ok/);
+  }
   await panel.unmount();
 });
 
-test("nhiều khoảng: mở một khoảng không ảnh hưởng khoảng khác", async () => {
-  const panel = await renderPanel([0, 1, 3]);
-  await panel.click(panel.toggleButton());
+test("câu đã dịch đang được chọn vẫn được đánh dấu", async () => {
+  const panel = await renderPanel([1], [1]);
+  const row = panel.lineRows()[1];
+  const toggle = row.querySelector<HTMLButtonElement>("button[aria-pressed]");
 
-  const folds = panel.foldButtons();
-  assert.equal(folds.length, 2);
-  assert.match(folds[0].textContent ?? "", /Đã dịch câu 1–2/);
-  assert.match(folds[1].textContent ?? "", /Đã dịch câu 4/);
-  assert.deepEqual(panel.lineTexts(), ["三行目", "五行目"]);
-
-  await panel.click(folds[0]);
-  assert.equal(panel.foldButtons()[0].getAttribute("aria-expanded"), "true");
-  assert.equal(panel.foldButtons()[1].getAttribute("aria-expanded"), "false");
-  assert.deepEqual(panel.lineTexts(), ["一行目", "二行目", "三行目", "五行目"]);
+  assert.equal(toggle?.getAttribute("aria-pressed"), "true");
+  assert.equal(row.dataset.analyzed, "true");
+  assert.match(row.className, /border-ok/);
+  assert.match(row.className, /bg-accent-soft/);
   await panel.unmount();
 });
 
-test("chưa có dòng nào đã dịch: bật Thu gọn vẫn hiện đủ các dòng", async () => {
-  const panel = await renderPanel([]);
-  await panel.click(panel.toggleButton());
-  assert.equal(panel.foldButtons().length, 0);
-  assert.deepEqual(panel.lineTexts(), LINES);
-  await panel.unmount();
-});
+test("bấm vào một dòng gọi onToggle với chỉ số dòng và phím Shift", async () => {
+  const calls: Array<[number, boolean]> = [];
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      createElement(LyricsPanel, {
+        dict,
+        song: SONG,
+        lines: LINES,
+        selected: [],
+        analyzed: new Set<number>(),
+        pendingCount: 0,
+        anyLoading: false,
+        onToggle: (index: number, shiftKey: boolean) => calls.push([index, shiftKey]),
+        onSelectAll: () => {},
+        onClear: () => {},
+        onAnalyzeOne: () => {},
+        onAnalyzeSelected: () => {},
+        onBack: () => {},
+      }),
+    );
+  });
 
-test("tùy chọn Thu gọn được ghi nhớ qua các lần mở lại", async () => {
-  const first = await renderPanel([0, 1]);
-  await first.click(first.toggleButton());
-  await first.unmount();
+  const toggles = Array.from(container.querySelectorAll<HTMLButtonElement>("ul li button[aria-pressed]"));
+  assert.equal(toggles.length, 3);
+  await act(async () => {
+    toggles[2].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => {
+    toggles[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  });
+  assert.deepEqual(calls, [
+    [2, false],
+    [1, true],
+  ]);
 
-  const second = await renderPanel([0, 1]);
-  assert.equal(second.toggleButton().getAttribute("aria-pressed"), "true");
-  assert.equal(second.foldButtons().length, 1);
-  await second.unmount();
-});
-
-test("đổi sang bài khác: khoảng đang mở trở lại thu gọn", async () => {
-  const panel = await renderPanel([0, 1]);
-  await panel.click(panel.toggleButton());
-  await panel.click(panel.foldButtons()[0]);
-  assert.equal(panel.foldButtons()[0].getAttribute("aria-expanded"), "true");
-
-  await panel.rerender([0], { ...SONG, id: "lrclib:2", title: "Bài khác" });
-  assert.equal(panel.foldButtons().length, 1);
-  assert.equal(panel.foldButtons()[0].getAttribute("aria-expanded"), "false");
-  assert.deepEqual(panel.lineTexts(), ["二行目", "三行目", "四行目", "五行目"]);
-  await panel.unmount();
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
 });
