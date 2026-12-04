@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+/* Dark mode theo class trên <html> (mặc định bật, người dùng có thể chuyển). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #eef1f7;
+  --line: #dde3ee;
+  --fg: #121829;
+  --fg-soft: #2d364d;
+  --muted: #5f6b85;
+  --accent: #3b5bdb;
+  --accent-strong: #364fc7;
+  --accent-fg: #ffffff;
+  --accent-soft: #e7ecff;
+  --ok: #0f9d6e;
+  --warn: #b45309;
+  --danger: #c92a2a;
+
+  --lvl-n5: #047857;
+  --lvl-n4: #4d7c0f;
+  --lvl-n3: #b45309;
+  --lvl-n2: #c2410c;
+  --lvl-n1: #b91c1c;
+  --lvl-out: #7c3aed;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #090d18;
+  --panel: #0f1524;
+  --surface: #121a2c;
+  --surface-2: #1a2439;
+  --line: #232f49;
+  --fg: #e9edf7;
+  --fg-soft: #c8d0e3;
+  --muted: #8d99b5;
+  --accent: #8ea8ff;
+  --accent-strong: #a9bcff;
+  --accent-fg: #0a0f1c;
+  --accent-soft: #1b2744;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+
+  --lvl-n5: #34d399;
+  --lvl-n4: #a3e635;
+  --lvl-n3: #fbbf24;
+  --lvl-n2: #fb923c;
+  --lvl-n1: #f87171;
+  --lvl-out: #c4b5fd;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, "Helvetica Neue",
+    "Noto Sans", sans-serif;
+  /*
+   * Font cho nội dung tiếng Nhật. Font Latin (có đủ dấu tiếng Việt) được xếp TRƯỚC: trình duyệt
+   * chọn font theo từng ký tự, nên chữ Latin/tiếng Việt dùng font giao diện, còn kana/kanji rơi
+   * xuống các font Nhật bên dưới. Nhờ vậy phần dịch tiếng Việt trong câu ví dụ, tiêu đề bài hát
+   * tiếng Việt… không bị font Nhật (thiếu hoặc lệch dấu) vẽ ra.
+   */
+  --font-jp: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, "Helvetica Neue",
+    "Noto Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP",
+    "Noto Sans CJK JP", Meiryo, "MS PGothic", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+  }
+
+  /* Tailwind v4 mặc định border dùng currentColor — đổi sang màu đường kẻ của theme. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--line);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 32%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted) 35%, transparent) transparent;
+  }
+}
+
+/* Furigana */
+ruby {
+  ruby-align: center;
+}
+
+rt {
+  font-size: 0.5em;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+  user-select: none;
+}

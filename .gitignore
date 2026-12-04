@@ -1,0 +1,33 @@
+# Dependencies
+/node_modules
+
+# Next.js
+/.next/
+/out/
+
+# Build & cache
+/.cache
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables — never commit real keys
+.env*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors & OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Deployment
+.vercel
+
+# Certificates
+*.pem
