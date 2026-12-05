@@ -112,3 +112,14 @@ export function ErrorNotice({
     </div>
   );
 }
+
+/** Thanh sóng âm trang trí (không mang thông tin nên ẩn với trình đọc màn hình). */
+export function Equalizer({ bars = 7, className = "h-4" }: { bars?: number; className?: string }) {
+  return (
+    <span className={`eq ${className}`} aria-hidden>
+      {Array.from({ length: bars }, (_, i) => (
+        <i key={i} />
+      ))}
+    </span>
+  );
+}

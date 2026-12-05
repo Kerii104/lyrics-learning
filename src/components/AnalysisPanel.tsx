@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, ChevronRight, Copy, ListChecks, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Copy, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { AnalysisCard } from "@/components/AnalysisCard";
-import { ErrorNotice, Skeleton, Spinner } from "@/components/ui";
+import { Equalizer, ErrorNotice, Skeleton, Spinner } from "@/components/ui";
 import { analysisToMarkdown, copyText } from "@/lib/format";
 import { format, translateError, type Dict } from "@/lib/i18n";
 import type { AnalysisEntry, AnalyzeMeta, Language, LineAnalysis } from "@/lib/types";
@@ -107,7 +107,7 @@ function PendingCard({
           <button
             type="button"
             onClick={onAnalyze}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold"
           >
             <Sparkles className="size-3.5" aria-hidden />
             {dict.analysis.analyzeOne}
@@ -192,9 +192,12 @@ export function AnalysisPanel({
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-line bg-panel">
+    <section className="stage-panel flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-        <h2 className="text-sm font-semibold">{dict.analysis.title}</h2>
+        <h2 className="flex items-center gap-2 text-sm font-bold">
+          <Equalizer bars={4} className="h-3.5" />
+          {dict.analysis.title}
+        </h2>
         {meta ? (
           <span className="hidden text-xs text-muted xl:inline">
             {format(dict.analysis.meta, {
@@ -227,7 +230,7 @@ export function AnalysisPanel({
               type="button"
               onClick={onAnalyzeAll}
               disabled={anyLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
             >
               {anyLoading ? <Spinner className="size-3.5" /> : <Sparkles className="size-3.5" aria-hidden />}
               {format(dict.analysis.analyze, { n: pendingCount })}
@@ -262,19 +265,19 @@ export function AnalysisPanel({
         ) : null}
 
         {entries.length === 0 ? (
-          <div className="flex h-full min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
-            <div className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent">
-              <ListChecks className="size-6" aria-hidden />
+          <div className="flex h-full min-h-[260px] flex-col items-center justify-center px-4 py-10 text-center">
+            <div className="grid size-28 place-items-center rounded-full border border-line bg-accent-soft shadow-[0_0_50px_-10px_var(--teal)] ring-8 ring-accent/10">
+              <Equalizer bars={11} className="h-11" />
             </div>
-            <h3 className="mt-4 text-base font-semibold">{dict.analysis.emptyTitle}</h3>
-            <p className="mt-1 max-w-sm text-sm text-muted">{dict.analysis.emptyDesc}</p>
-            <ol className="mt-5 space-y-2 text-left text-sm text-muted">
+            <h3 className="text-stage mt-6 text-xl font-extrabold">{dict.analysis.emptyTitle}</h3>
+            <p className="mt-1.5 max-w-sm text-sm text-muted">{dict.analysis.emptyDesc}</p>
+            <ol className="mt-6 grid w-full max-w-2xl gap-2.5 text-left text-sm text-fg-soft sm:grid-cols-3">
               {dict.analysis.steps.map((step, i) => (
-                <li key={i} className="flex items-start gap-2.5">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface-2 text-[11px] font-semibold text-fg-soft">
+                <li key={i} className="rounded-xl border border-line bg-surface p-3">
+                  <span className="mb-2 grid size-7 place-items-center rounded-full bg-accent text-xs font-bold text-accent-fg">
                     {i + 1}
                   </span>
-                  <span>{step}</span>
+                  <span className="leading-relaxed">{step}</span>
                 </li>
               ))}
             </ol>

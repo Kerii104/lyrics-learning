@@ -54,7 +54,7 @@ export function LyricsPanel({
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-line bg-panel">
+    <section className="stage-panel flex h-full min-h-0 flex-col">
       <header className="border-b border-line px-3 py-3 sm:px-4">
         <button
           type="button"
@@ -64,7 +64,17 @@ export function LyricsPanel({
           <ArrowLeft className="size-3.5" aria-hidden />
           {dict.lyrics.back}
         </button>
-        <h2 className="mt-1.5 truncate font-jp text-base font-semibold sm:text-lg">
+        <div className="mt-2 flex items-center gap-3">
+          <span
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-[conic-gradient(var(--teal),var(--surface-2),var(--pink),var(--surface-2),var(--teal))]"
+            aria-hidden
+          >
+            <span className="grid size-5 place-items-center rounded-full bg-panel">
+              <span className="size-1.5 rounded-full bg-teal" />
+            </span>
+          </span>
+          <div className="min-w-0 flex-1">
+        <h2 className="truncate font-jp text-base font-semibold sm:text-lg">
           {song.title || dict.search.unknownArtist}
         </h2>
         <p className="mt-0.5 truncate text-xs text-muted">
@@ -84,6 +94,21 @@ export function LyricsPanel({
             sourceLabel(dict, song.source)
           )}
         </p>
+          </div>
+        </div>
+        {lines.length > 0 ? (
+          <div className="mt-3 flex items-center gap-2 text-[11px] text-muted">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-teal to-pink transition-[width] duration-500"
+                style={{ width: `${(analyzed.size / lines.length) * 100}%` }}
+              />
+            </div>
+            <span className="font-mono" title={dict.lyrics.analyzed}>
+              {analyzed.size}/{lines.length}
+            </span>
+          </div>
+        ) : null}
       </header>
 
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2 text-xs">
@@ -109,7 +134,7 @@ export function LyricsPanel({
             type="button"
             onClick={onAnalyzeSelected}
             disabled={anyLoading}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 font-semibold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg btn-primary px-2.5 py-1 font-semibold disabled:opacity-50"
           >
             {anyLoading ? <Spinner className="size-3.5" /> : <Sparkles className="size-3.5" aria-hidden />}
             {format(dict.analysis.analyze, { n: pendingCount })}

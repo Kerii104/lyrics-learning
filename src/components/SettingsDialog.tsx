@@ -264,7 +264,7 @@ function SettingsForm({ dict, language, status, settings, onSave, onClose }: Pro
             <button
               type="button"
               onClick={handleSave}
-              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
+              className="rounded-xl btn-primary px-4 py-2 text-sm font-semibold"
             >
               {dict.settings.save}
             </button>
