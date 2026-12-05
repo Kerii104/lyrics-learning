@@ -2,6 +2,7 @@
 
 import { Moon, Settings, Sun } from "lucide-react";
 
+import { Equalizer } from "@/components/ui";
 import type { Dict } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
@@ -30,19 +31,20 @@ export function Header({
   usingOwnKey,
 }: Props) {
   return (
-    <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-line bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-30 h-16 shrink-0 bg-bg/80 backdrop-blur">
       <div className="mx-auto flex h-full max-w-[1480px] items-center gap-3 px-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-strong font-jp text-lg font-bold text-accent-fg shadow-sm">
-            歌
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/mark.svg" alt="" width={36} height={36} className="size-9 shrink-0 drop-shadow-md" />
           <div className="min-w-0 leading-tight">
-            <div className="truncate font-semibold tracking-tight">
-              UtaKaisetsu <span className="font-jp font-normal text-muted">歌解説</span>
+            <div className="truncate font-bold tracking-tight">
+              <span className="text-accent">Uta</span>Kaisetsu <span className="font-jp font-normal text-muted">歌解説</span>
             </div>
             <div className="hidden truncate text-[11px] text-muted sm:block">{dict.header.tagline}</div>
           </div>
         </div>
+
+        <Equalizer bars={12} className="ml-3 hidden h-5 opacity-80 xl:inline-flex" />
 
         <div className="ml-auto flex items-center gap-2">
           <button
@@ -105,6 +107,7 @@ export function Header({
           </button>
         </div>
       </div>
+      <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-teal via-line to-pink" aria-hidden />
     </header>
   );
 }

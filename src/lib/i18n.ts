@@ -84,6 +84,7 @@ export const dictionaries = {
       results: "{n} kết quả",
       noResults: "Không tìm thấy bài nào có lời. Hãy thử từ khóa khác hoặc dán lời thủ công.",
       noResultsHint: "Mẹo: thử chỉ nhập tên bài (không cần tên ca sĩ), viết bằng kana/kanji, hoặc dán lời thủ công.",
+      heroTitle: "Học tiếng Nhật qua bài hát bạn yêu",
       idle: "Nhập tên bài hát tiếng Nhật (bằng kanji, kana, romaji hoặc tiếng Anh) rồi bấm Tìm.",
       examples: "Gợi ý:",
       sourceNote:
@@ -271,6 +272,7 @@ export const dictionaries = {
       results: "{n} results",
       noResults: "No songs with lyrics found. Try another keyword or paste the lyrics manually.",
       noResultsHint: "Tip: search by song title only (no artist), try kana/kanji, or paste the lyrics manually.",
+      heroTitle: "Learn Japanese from songs you love",
       idle: "Type a Japanese song title (kanji, kana, romaji or English) and press Search.",
       examples: "Try:",
       sourceNote:

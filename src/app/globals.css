@@ -5,19 +5,19 @@
 
 :root {
   color-scheme: light;
-  --bg: #f4f6fb;
+  --bg: #eefafa;
   --panel: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #eef1f7;
-  --line: #dde3ee;
-  --fg: #121829;
-  --fg-soft: #2d364d;
-  --muted: #5f6b85;
-  --accent: #3b5bdb;
-  --accent-strong: #364fc7;
+  --surface: #fbfefe;
+  --surface-2: #e4f4f4;
+  --line: #c6e5e5;
+  --fg: #0a242b;
+  --fg-soft: #26464e;
+  --muted: #4d6d74;
+  --accent: #0b7a74;
+  --accent-strong: #086761;
   --accent-fg: #ffffff;
-  --accent-soft: #e7ecff;
-  --ok: #0f9d6e;
+  --accent-soft: #d6f4f1;
+  --ok: #35802b;
   --warn: #b45309;
   --danger: #c92a2a;
 
@@ -27,23 +27,25 @@
   --lvl-n2: #c2410c;
   --lvl-n1: #b91c1c;
   --lvl-out: #7c3aed;
+  --pink: #c3246f;
+  --teal: #39c5bb;
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #090d18;
-  --panel: #0f1524;
-  --surface: #121a2c;
-  --surface-2: #1a2439;
-  --line: #232f49;
-  --fg: #e9edf7;
-  --fg-soft: #c8d0e3;
-  --muted: #8d99b5;
-  --accent: #8ea8ff;
-  --accent-strong: #a9bcff;
-  --accent-fg: #0a0f1c;
-  --accent-soft: #1b2744;
-  --ok: #34d399;
+  --bg: #061218;
+  --panel: #0a1c24;
+  --surface: #0e242e;
+  --surface-2: #15313d;
+  --line: #1d424f;
+  --fg: #e9fbfa;
+  --fg-soft: #c4e3e4;
+  --muted: #8aafb5;
+  --accent: #4fdacd;
+  --accent-strong: #93f2e8;
+  --accent-fg: #031a1d;
+  --accent-soft: #0f3b41;
+  --ok: #8ee076;
   --warn: #fbbf24;
   --danger: #f87171;
 
@@ -53,10 +55,14 @@
   --lvl-n2: #fb923c;
   --lvl-n1: #f87171;
   --lvl-out: #c4b5fd;
+  --pink: #ff74b2;
+  --teal: #39c5bb;
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-pink: var(--pink);
+  --color-teal: var(--teal);
   --color-panel: var(--panel);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -92,17 +98,17 @@
 
   body {
     background: var(--bg);
-    background-image: radial-gradient(
-      ellipse 80% 50% at 50% -10%,
-      color-mix(in oklab, var(--accent) 10%, transparent),
-      transparent
-    );
+    background-image:
+      radial-gradient(ellipse 60% 45% at 12% -5%, color-mix(in oklab, var(--teal) 24%, transparent), transparent),
+      radial-gradient(ellipse 45% 40% at 95% 0%, color-mix(in oklab, var(--pink) 15%, transparent), transparent),
+      linear-gradient(color-mix(in oklab, var(--teal) 7%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--teal) 7%, transparent) 1px, transparent 1px);
     /*
-     * Quầng sáng chỉ nằm ở đầu trang và cao đúng một khung nhìn. Không dùng
+     * Quầng sáng và lưới "sân khấu số" chỉ nằm ở đầu trang. Không dùng
      * `background-attachment: fixed` vì trên điện thoại nó buộc vẽ lại nền mỗi lần cuộn.
      */
-    background-repeat: no-repeat;
-    background-size: 100% 100vh;
+    background-repeat: no-repeat, no-repeat, repeat, repeat;
+    background-size: 100% 100vh, 100% 100vh, 32px 32px, 32px 32px;
     color: var(--fg);
     font-family: var(--font-sans);
   }
@@ -164,5 +170,95 @@ rt {
 @media (prefers-reduced-motion: reduce) {
   .animate-card-in {
     animation: none;
+  }
+}
+
+/* ── Giao diện "sân khấu số" xanh ngọc – hồng ─────────────────────────── */
+@layer components {
+  .stage-panel {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: color-mix(in oklab, var(--panel) 92%, transparent);
+    box-shadow: 0 18px 40px -28px color-mix(in oklab, var(--teal) 70%, transparent);
+  }
+
+  .stage-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--teal), color-mix(in oklab, var(--teal) 35%, transparent) 65%, var(--pink));
+    pointer-events: none;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 72%, var(--accent-strong)));
+    color: var(--accent-fg);
+    box-shadow: 0 6px 18px -8px var(--teal);
+    transition: filter 0.15s, box-shadow 0.15s, transform 0.15s;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    box-shadow: 0 8px 22px -8px var(--pink);
+    transform: translateY(-1px);
+  }
+
+  .text-stage {
+    background: linear-gradient(100deg, var(--accent) 35%, var(--pink));
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Thanh sóng âm trang trí (nằm trong layer để các lớp tiện ích như `hidden` vẫn ghi đè được). */
+@layer components {
+  .eq {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .eq i {
+    width: 3px;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--teal);
+    transform: scaleY(0.35);
+    animation: eq 1.1s ease-in-out infinite alternate;
+  }
+
+  .eq i:nth-child(3n) {
+    animation-delay: -0.45s;
+  }
+
+  .eq i:nth-child(3n + 1) {
+    animation-delay: -0.8s;
+  }
+
+  .eq i:nth-child(5n) {
+    background: var(--pink);
+  }
+}
+
+@keyframes eq {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq i {
+    animation: none;
+  }
+
+  .eq i:nth-child(even) {
+    transform: scaleY(0.75);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
   }
 }

@@ -133,13 +133,13 @@ export function App() {
 
       <main className="mx-auto flex w-full max-w-[1480px] min-h-0 flex-1 flex-col px-3 py-3 sm:px-5 sm:py-4">
         {/* Trên màn hình nhỏ: chuyển qua lại giữa lời bài hát và phân tích */}
-        <div className="mb-3 grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-line bg-panel p-1 lg:hidden">
+        <div className="mb-3 grid shrink-0 grid-cols-2 gap-1 rounded-full border border-line bg-panel p-1 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileTab("lyrics")}
             aria-pressed={mobileTab === "lyrics"}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              mobileTab === "lyrics" ? "bg-accent-soft text-accent" : "text-muted hover:text-fg"
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              mobileTab === "lyrics" ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"
             }`}
           >
             {dict.lyrics.tab}
@@ -148,8 +148,8 @@ export function App() {
             type="button"
             onClick={() => setMobileTab("analysis")}
             aria-pressed={mobileTab === "analysis"}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              mobileTab === "analysis" ? "bg-accent-soft text-accent" : "text-muted hover:text-fg"
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              mobileTab === "analysis" ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"
             }`}
           >
             {dict.analysis.title}

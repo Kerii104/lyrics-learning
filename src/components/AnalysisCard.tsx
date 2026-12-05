@@ -56,9 +56,10 @@ function ExampleText({ text }: { text: string }) {
 
 function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <h4 className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-muted uppercase">
+    <h4 className="flex items-center gap-2 text-xs font-bold tracking-wider text-accent uppercase">
       {icon}
       {children}
+      <span className="h-px flex-1 bg-gradient-to-r from-line to-transparent" aria-hidden />
     </h4>
   );
 }
@@ -75,7 +76,7 @@ export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji, 
   };
 
   return (
-    <article className="animate-card-in rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+    <article className="animate-card-in rounded-2xl border border-line border-l-4 border-l-teal bg-surface p-4 shadow-sm sm:p-5">
       <header className="flex items-center gap-2">
         <span className="font-mono text-xs text-muted">#{index + 1}</span>
         <LevelBadge level={a.level} dict={dict} title={dict.analysis.level} />
@@ -115,7 +116,7 @@ export function AnalysisCard({ index, analysis, dict, showFurigana, showRomaji, 
       ) : null}
 
       {/* Bản dịch */}
-      <dl className="mt-4 grid gap-2 rounded-xl bg-surface-2/70 p-3 text-sm">
+      <dl className="mt-4 grid gap-2 rounded-xl border border-accent/20 bg-accent-soft/60 p-3 text-sm">
         <div className="grid grid-cols-[5.5rem_1fr] gap-x-2.5 sm:grid-cols-[6.5rem_1fr]">
           <dt className="pt-[0.1rem] text-xs font-semibold text-muted">{dict.analysis.literal}</dt>
           <dd className="leading-relaxed text-fg-soft">{a.literal}</dd>

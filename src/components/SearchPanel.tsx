@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, ClipboardPaste, Globe, Search, X } from "lucide-react";
+import { ChevronRight, ClipboardPaste, Globe, Music, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { ErrorNotice, Pill, Skeleton, Spinner } from "@/components/ui";
+import { Equalizer, ErrorNotice, Pill, Skeleton, Spinner } from "@/components/ui";
 import { ApiError, searchLyrics } from "@/lib/client/api";
 import { formatDuration } from "@/lib/format";
 import { format, sourceLabel, translateError, type Dict } from "@/lib/i18n";
@@ -38,7 +38,9 @@ function TabButton({
       onClick={onClick}
       aria-pressed={active}
       className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-        active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg"
+        active
+          ? "bg-accent-soft text-accent ring-1 ring-accent/40"
+          : "text-muted hover:bg-surface-2 hover:text-fg"
       }`}
     >
       {icon}
@@ -103,7 +105,7 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-line bg-panel">
+    <section className="stage-panel flex h-full min-h-0 flex-col">
       <div className="flex gap-1 border-b border-line p-2">
         <TabButton
           active={tab === "web"}
@@ -141,7 +143,7 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={dict.search.placeholder}
                 aria-label={dict.search.placeholder}
-                className="w-full rounded-xl border border-line bg-surface py-2 pr-8 pl-9 text-sm outline-none transition-colors focus:border-accent"
+                className="w-full rounded-full border border-line bg-surface py-2.5 pr-8 pl-9 text-sm outline-none transition-colors focus:border-accent"
               />
               {query ? (
                 <button
@@ -157,7 +159,7 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
             <button
               type="submit"
               disabled={loading || query.trim().length < 2}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full btn-primary px-4 py-2 text-sm font-semibold disabled:opacity-50"
             >
               {loading ? <Spinner /> : null}
               {loading ? dict.search.searching : dict.search.button}
@@ -219,11 +221,15 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
                 <p className="mt-2 text-xs leading-relaxed text-muted/80">{dict.search.noResultsHint}</p>
               </div>
             ) : (
-              <div className="px-1 py-6">
-                <p className="text-sm leading-relaxed text-muted">{dict.search.idle}</p>
-                <div className="mt-4">
-                  <p className="text-xs font-medium text-muted">{dict.search.examples}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="px-1 py-5">
+                <div className="rounded-2xl border border-line bg-gradient-to-br from-accent-soft to-surface px-4 py-6 text-center">
+                  <Equalizer bars={21} className="h-10" />
+                  <h2 className="text-stage mt-3 text-xl font-extrabold tracking-tight sm:text-2xl">{dict.search.heroTitle}</h2>
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-fg-soft">{dict.search.idle}</p>
+                </div>
+                <div className="mt-5">
+                  <p className="text-xs font-semibold text-muted">{dict.search.examples}</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {EXAMPLES.map((example) => (
                       <button
                         key={example}
@@ -232,9 +238,12 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
                           setQuery(example);
                           void runSearch(example);
                         }}
-                        className="rounded-full border border-line bg-surface px-3 py-1 font-jp text-xs text-fg-soft transition-colors hover:border-accent hover:text-accent"
+                        className="group flex min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface p-2 text-left font-jp text-sm text-fg-soft transition-colors hover:border-accent hover:text-accent"
                       >
-                        {example}
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent group-hover:text-pink">
+                          <Music className="size-4" aria-hidden />
+                        </span>
+                        <span className="truncate">{example}</span>
                       </button>
                     ))}
                   </div>
@@ -295,7 +304,7 @@ export function SearchPanel({ dict, language, loadingSong, songError, onPickSong
 
           <button
             type="submit"
-            className="self-end rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
+            className="self-end rounded-xl btn-primary px-4 py-2 text-sm font-semibold"
           >
             {dict.search.manualUse}
           </button>
